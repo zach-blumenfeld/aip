@@ -12,7 +12,7 @@
 
 Write any task once as an AIP procedure: any agent follows the steps as written, and every run is recorded by default, regardless of your harness or orchestration framework.
 
-**Status:** v0.9, still taking shape. Used in research; heading for a stable 1.0 open standard.
+> **Status:** v0.9, still taking shape. Used in research; heading for a stable 1.0 open standard.
 
 ## Quick Start
 
