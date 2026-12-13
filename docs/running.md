@@ -218,6 +218,18 @@ help: `resumable` is false and the run is over. An error before any step ran (in
 fit `Start`, a target that cannot be found or compiled) writes no run file: fix it and `aip run`
 again. `aip resume` on a run that is done answers `not_paused`.
 
+### When the fix is in the procedure's own files
+
+A retry runs the step from the same bundle, so it cannot pick up a fix to the procedure's own
+script, prompt or asset: the corrected folder compiles to a new bundle. `aip resume <run_id> --to
+<folder>` (or an `.rl`, or `name[@rev]`) first moves the stopped run onto that bundle, then retries
+or answers as usual. The move is refused, and the run file is left as it was, when the run is not
+failed or paused (`not_paused`), when the bundle is of another procedure, or when it lacks a step
+or loop the run stands at (`invalid_input`, naming the nodes). Each move is kept in the run's
+`moves`: the bundle left (`from`) and the one taken (`to`), `at`, the `position` the run stood
+at, `entries` (how many history entries ran on the bundle left) and the `target`. On a server the
+run is linked to both bundles, and each entry stays linked to the step of the bundle it ran on.
+
 ## aip agent: hand over the whole task
 
 `aip agent` does a task with the catalog's procedures, with a chat model of your choosing

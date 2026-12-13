@@ -72,7 +72,7 @@ retries. It returns:
 `recorded` is `True` when the server has this stop, `False` when the post failed
 (`client.recording_error` says why; the next stop tries again), `None` when no server is
 configured. `resume(run, answers=None, *, agent=None, session=None, on_step=None,
-on_pause=None, work=None)` answers a pause (`agent` and `session` say who answers, for the task's
+on_pause=None, work=None, to=None)` answers a pause (`agent` and `session` say who answers, for the task's
 `answered_by`; by default they are found as `run` finds them, else they are the run's own); `run` is the `Paused` (or the
 `RunError`), a run id, or a run file's path; `answers` is keyed by task index
 (`{"0": {...}, "1": {...}}`), a list in task order, or the one answer object for a single task,
@@ -83,7 +83,10 @@ its `error` naming them under `missing`, `invalid`, `missing_tasks`, `invalid_ta
 is applied, and the pause stands: call `resume` again with the right answers. With no answers
 `resume` retries the step a failed run stopped at; a run that failed at a loop's cap
 (`loop_cap`, `resumable` false) or stopped before a script it was not to run (`script_not_run`)
-is over and is not retried. `work` is what the answering agent reports it spent, kept on each
+is over and is not retried. With `to` (a folder, an `.rl` or `name[@rev]`) the stopped run
+first moves onto that bundle of the same procedure, for a fix made in the procedure's own files;
+`running.md` ("When the fix is in the procedure's own files") has the rules and the `moves`
+record. `work` is what the answering agent reports it spent, kept on each
 task's entry marked `work: "reported"` and checked for shape only: an object of `model` (the
 model's id), `tool_calls` (a count, or a list of `{"name", "args", "seconds"}`), `tokens` (a
 total, or `{"prompt", "completion", "total"}`) and `seconds`, any of them; for a pause with

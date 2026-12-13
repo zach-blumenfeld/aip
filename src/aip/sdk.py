@@ -324,6 +324,27 @@ def _outline(steps: list[JSON], loops: list[JSON]) -> list[tuple[str, str, str]]
     return rows
 
 
+def _stands_at(cursor: JSON) -> list[str]:
+    """Every node a stopped run, or a pass of its `For`, stands at: its position and the loop of
+    each frame, through the passes, in order and once each."""
+    nodes: list[str] = []
+    for frame in cursor.get("frames") or []:
+        nodes.append(frame["loop"])
+        for inner in frame.get("cursors") or []:
+            nodes.extend(_stands_at(inner))
+    if cursor.get("position"):
+        nodes.append(cursor["position"])
+    return list(dict.fromkeys(nodes))
+
+
+def _has_node(procedure: Procedure, node: str) -> bool:
+    try:
+        procedure.loop(node) if procedure.is_loop(node) else procedure.step(node)
+    except KeyError:
+        return False
+    return True
+
+
 def _record(cls, data: JSON):
     """A typed record of a server object; `data` keeps the object as the server sent it."""
     names = [f for f in cls.__dataclass_fields__ if f != "data"]
@@ -761,9 +782,11 @@ class Client:
 
     def resume(self, run: str | Path | Paused | RunError, answers: Any = None, *, agent: str | None = None,
                session: str | None = None, on_step: OnStep | None = None, on_pause: OnPause | None = None,
-               work: Any = None) -> Result:
+               work: Any = None, to: str | Path | None = None) -> Result:
         """Carry the agent's answers to a paused run, or with no answers retry the step a failed
-        run stopped at. `run` is a run id, a run file's path, or the `Paused`/`RunError` a call
+        run stopped at. With `to` (a folder, an `.rl` or `name[@rev]`), the run first moves onto
+        that bundle, which must be of the same procedure and hold every node the run stands at;
+        the move is kept in the run's `moves` (`_move`). `run` is a run id, a run file's path, or the `Paused`/`RunError` a call
         returned; `answers` is keyed by task index (`{"0": {...}}`), a list in task order, or the
         one answer object when the pause has one task, and answers every task of the pause. An
         answer that does not fit (a key or a task missing, or one the pause did not ask for), an
@@ -776,6 +799,8 @@ class Client:
         answers, kept on each task's entry marked `reported` (`model`, `tool_calls`, `tokens`,
         `seconds`; one object for a one-task pause, else keyed by task index like the answers)."""
         handle, path, bundle = self._reopen(run)
+        if to is not None:
+            bundle = self._move(handle, path, to)
         engine = self._engine(Path(handle.workdir), handle.run.get("batch"), on_step, scripts=handle.scripts, handle=handle)
         with Procedure.load(bundle) as procedure:
             state = Run.from_dict(procedure, handle.run)
@@ -863,6 +888,44 @@ class Client:
         if why and on_event:
             on_event({"event": "gave_up", "step": paused.step, "run_id": paused.run_id, "reason": why})
         return result, why
+
+    def _move(self, handle: RunFile, path: Path, to: str | Path) -> Bundle:
+        """Move a failed or paused run onto the bundle `to` resolves to, before it is resumed. A run
+        is pinned to its bundle; when the fix for a failed step is in the procedure's own folder,
+        the fixed folder is a new bundle and only a move lets the run go on. Refused, with the run
+        file left as it was, for a run that is not stopped, a bundle of another procedure, and a
+        bundle missing a node the run stands at (its position, its loops, any `For` pass's). The
+        move is appended to `moves`: the bundle left and the one taken, when, where the run stood,
+        and how many history entries (`recorded_history`) ran on the bundle left. On a server, the
+        entries already recorded keep their links to the steps they ran on."""
+        from aip.model.engine import recorded_history
+
+        def refuse(kind: str, message: str, resumable: bool) -> RunError:
+            error = handle.run.get("error") or {}
+            return RunError(error_outcome({"error": kind, "step": (handle.run.get("pause") or {}).get("step") or error.get("step"),
+                                           "message": message, "pass": None, "passes": []}, handle.run_id, path,
+                                          False if handle.server else None, resumable), stopped=False)
+
+        if handle.status not in (FAILED, PAUSED):
+            raise refuse("not_paused", f"run {handle.run_id} is {handle.status}; only a failed or paused run moves to another bundle",
+                         False)
+        bundle, origin = self._open(to)
+        if bundle.name != handle.name:
+            raise refuse("invalid_input", f"{to} is the procedure {bundle.name}, not {handle.name}: a run moves only to a bundle "
+                         "of its own procedure", True)
+        if bundle.id == handle.bundle_id:
+            return bundle
+        with Procedure.load(bundle) as procedure:
+            missing = [node for node in _stands_at(handle.run) if not _has_node(procedure, node)]
+        if missing:
+            raise refuse("invalid_input", f"{to} has no {', '.join(missing)}, where run {handle.run_id} stands; a run moves only "
+                         "to a bundle that holds every step and loop it is in", True)
+        move = {"from": handle.bundle_id, "to": bundle.id, "at": utc_now(), "position": handle.run.get("position"),
+                "entries": len(recorded_history(handle.run)), "target": origin["target"]}
+        handle.run = {**handle.run, "bundle_id": bundle.id, "moves": [*(handle.run.get("moves") or []), move]}
+        handle.bundle_id, handle.target, handle.origin, handle.revision = bundle.id, origin["target"], origin["kind"], origin["revision"]
+        handle.save(path)
+        return bundle
 
     def _reopen(self, run: str | Path | Paused | RunError) -> tuple[RunFile, Path, Bundle]:
         """A run's file, its path and its bundle, from the bundle cache."""

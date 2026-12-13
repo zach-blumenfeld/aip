@@ -13,6 +13,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `aip resume RUN --to TARGET` (`Client.resume(..., to=...)`): a failed or paused run moves onto
+  a new bundle of the same procedure before it is retried or answered, so a fix to the
+  procedure's own script, prompt or asset reaches a run that stopped on it. Refused, with the run
+  file unchanged, for another procedure or a bundle missing a step or loop the run stands at. The
+  move is kept in the run's `moves`; on a server the run links to both bundles and every entry
+  keeps the step it ran on (`docs/running.md`).
+
 ## [0.9.0] — 2026-11-18
 
 0.9 replaces the YAML procedure format with a small language. A procedure is now a folder holding `procedure.aip`, which a compiler checks and turns into one file, a bundle (`.rl`), and every run happens on the machine that starts it while a server keeps the catalog and the record. **This release is breaking: a 0.8 skill does not load, and there is no upgrade tool.** An old procedure is rewritten by hand or with `make_procedure`, given the old folder as its material (`docs/upgrading.md`). The plan was aip#29, and the notes written milestone by milestone are in this file's history before this release.
