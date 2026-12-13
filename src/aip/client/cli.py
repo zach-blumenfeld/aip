@@ -266,12 +266,17 @@ def resume_command(argv: list[str]) -> int:
                         help="what you spent answering, for the record, which keeps it marked `reported` (aip checks none of "
                              "it): {\"model\": ID, \"tool_calls\": N, \"tokens\": N, \"seconds\": S}, any of them; keyed by "
                              "task index like --answers when the pause has several tasks")
+    parser.add_argument("--to", default=None, metavar="TARGET",
+                        help="first move the run onto this bundle of the same procedure (a folder, an .rl or name[@rev]), "
+                             "for a fix made in the procedure's own files; refused if a step or loop the run stands at is "
+                             "not in it; the move is kept in the run's `moves`")
     _run_flags(parser)
     args = parser.parse_args(argv)
     client = _client()
 
     def go(on_step):
-        return client.resume(args.run, _read_json(args.answers, "--answers"), on_step=on_step, work=_read_json(args.work, "--work"))
+        return client.resume(args.run, _read_json(args.answers, "--answers"), on_step=on_step, work=_read_json(args.work, "--work"),
+                             to=args.to)
     return _outcome(go, client, args.progress, args.debug, starting=False)
 
 

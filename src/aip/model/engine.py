@@ -179,6 +179,7 @@ class Run(Cursor):
     identity: JSON = field(default_factory=new_identity)
     started: str | None = None
     finished: str | None = None
+    moves: list[JSON] = field(default_factory=list)   # `aip resume --to`: the bundles the run moved between, oldest first
 
     @property
     def bundle_id(self) -> str:
@@ -186,7 +187,8 @@ class Run(Cursor):
 
     def to_dict(self) -> JSON:
         return {"bundle_id": self.bundle_id, "started": self.started, "finished": self.finished, "identity": self.identity,
-                **super().to_dict(), "result": self.result, "requires_checked": self.requires_checked, "batch": self.batch}
+                **super().to_dict(), "result": self.result, "requires_checked": self.requires_checked, "batch": self.batch,
+                **({"moves": self.moves} if self.moves else {})}
 
     @classmethod
     def from_dict(cls, procedure: Procedure, data: JSON) -> "Run":  # type: ignore[override]
@@ -196,7 +198,7 @@ class Run(Cursor):
         return cls(cursor.state, cursor.history, cursor.position, cursor.status, cursor.pause, cursor.error, cursor.frames, cursor.passes,
                    cursor.loops, procedure=procedure, result=data.get("result"), requires_checked=bool(data.get("requires_checked")),
                    batch=int(data.get("batch") or DEFAULT_BATCH), identity={**new_identity(), **(data.get("identity") or {})},
-                   started=data.get("started"), finished=data.get("finished"))
+                   started=data.get("started"), finished=data.get("finished"), moves=list(data.get("moves") or []))
 
 
 class Engine:
