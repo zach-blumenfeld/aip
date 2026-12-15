@@ -22,6 +22,15 @@ Write any task once as an AIP procedure: any agent follows the steps as written,
 curl -sSfL https://raw.githubusercontent.com/zach-blumenfeld/aip/main/install.sh | bash
 ```
 
+
+**Optional:** visualize your procedures and run records in the AIP web console (needs Node 20+):
+
+```bash
+npx aip-console
+```
+
+Then open http://localhost:4280.
+
 ### Video
 
 <img src="console/docs/screenshots/quickstart/build-run-audit.gif" alt="Build, run, audit: an agent builds and publishes a procedure, an agent runs it, and the console shows the runs">
@@ -94,10 +103,10 @@ def resume(run_id: str, answers: dict) -> dict:
 </td></tr>
 </table>
 
-**3. Audit.** Open the console to see every run, from every client, step by step:
+**3. Audit.** Open the console to see every run, from every client, step by step. Run the command below if you didn't at install time:
 
 ```bash
-npx aip-console --server http://127.0.0.1:8247
+npx aip-console
 ```
 
 <img src="console/docs/screenshots/quickstart/console.gif" alt="The AIP console: the billing_support procedure as a graph, the traffic of nine runs made from the command line, the Python SDK and MCP, and two of those runs step by step">
