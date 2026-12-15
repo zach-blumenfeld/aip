@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIP on AWS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+ --bg:#ffffff;--panel:#f6f7f9;--panel-line:#dfe3e8;--inset:#ffffff;--ink:#1c2530;--muted:#5d6874;--chip-line:#c9d0d8;
+ --accent:#0A6190;--accent-soft:#e7f1f7;--relate:#002B43;--neo-word:#231F20;--neo-mark:#014063;--code:#fbfcfd;--err:#b3261e;
+ --cy-kw:#C2185B;--cy-lbl:#0B5FBE;--cy-str:#A31515;--cy-par:#795E26;--k:1}
+:root[data-theme=dark]{--bg:#0e1318;--panel:#151b22;--panel-line:#28313b;--inset:#1a2129;--ink:#e5e9ee;--muted:#9aa5b1;--chip-line:#3a4450;
+ --accent:#8FE3E8;--accent-soft:#12303a;--relate:#ffffff;--neo-word:#ffffff;--neo-mark:#ffffff;--code:#11171d;--err:#ff8a80;
+ --cy-kw:#FF7AB2;--cy-lbl:#6CB6FF;--cy-str:#CE9178;--cy-par:#DCDCAA}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+html:not(.one):not(.print) body{background:var(--panel)}
+.bar{display:flex;gap:12px;align-items:center;padding:12px 16px;color:var(--muted);font-size:14px}
+.bar button{font:inherit;color:var(--ink);background:var(--inset);border:1px solid var(--chip-line);border-radius:6px;padding:4px 12px;cursor:pointer}
+html.one .bar,html.print .bar{display:none}
+#deck{display:flex;flex-direction:column;align-items:center;gap:calc(24px*var(--k));padding-bottom:32px}
+html.one #deck,html.print #deck{gap:0;padding:0}
+.slide{width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;background:var(--bg);
+ padding:72px 104px 0;font-size:24px;line-height:1.4;flex:none;
+ zoom:var(--k)}
+html:not(.one):not(.print) .slide{box-shadow:0 2px 16px rgba(0,0,0,.08);border-radius:8px}
+@page{size:1920px 1080px;margin:0}
+html.print .slide{break-after:page}
+.slide.figure{padding:0}.slide.figure img{width:1920px;height:1080px;display:block}
+.only-dark{display:none!important}
+:root[data-theme=dark] .only-dark{display:block!important}:root[data-theme=dark] .only-light{display:none!important}
+
+.kicker{font-size:18px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:52px;line-height:1.12;font-weight:600;margin:10px 0 0;letter-spacing:-.01em}
+.lede{font-size:25px;color:var(--muted);margin:14px 0 0;max-width:1560px;line-height:1.38}
+.body{position:absolute;left:104px;right:104px;top:262px;bottom:76px}
+footer{position:absolute;left:104px;right:104px;bottom:26px;display:flex;justify-content:space-between;font-size:16px;color:var(--muted)}
+code{font-family:var(--mono);font-size:.88em;background:var(--panel);border:1px solid var(--panel-line);border-radius:5px;padding:0 .25em;white-space:nowrap}
+h3{font-size:24px;font-weight:600;margin:0 0 10px}
+h4{font-size:19px;font-weight:600;color:var(--muted);margin:14px 0 8px;text-transform:uppercase;letter-spacing:.08em}
+h4:first-child{margin-top:0}
+p{margin:0 0 10px}
+ul{margin:4px 0 0;padding-left:1.1em}li{margin:0 0 8px}li::marker{color:var(--accent)}
+.note{font-size:19px;color:var(--muted);margin-top:10px}
+
+.grid{display:grid;gap:22px;height:100%}
+.g2{grid-template-columns:1fr 1fr;align-content:start}
+.g3{grid-template-columns:repeat(3,1fr);align-content:start}
+.g4{grid-template-columns:repeat(4,1fr)}
+.split{display:grid;gap:36px;height:100%}
+.s55{grid-template-columns:55fr 45fr}.s50{grid-template-columns:1fr 1fr}.s45{grid-template-columns:45fr 55fr}
+.s62{grid-template-columns:60fr 40fr}.s3{grid-template-columns:600px 1fr 640px;gap:28px}
+.card{background:var(--panel);border:1.5px solid var(--panel-line);border-radius:16px;padding:22px 26px;font-size:21px;line-height:1.38;margin-bottom:18px;box-sizing:border-box}
+.grid .card{margin:0}
+.card p{margin-bottom:8px}
+.card.wide{margin-top:22px}.cols2{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.card.private{border-color:var(--accent);background:var(--accent-soft)}
+.g4.tall .card{display:flex;flex-direction:column}
+
+.code{font-family:var(--mono);font-size:19px;line-height:1.42;background:var(--code);border:1.5px solid var(--chip-line);
+ border-radius:12px;padding:18px 22px;margin:0 0 12px;white-space:pre;overflow:hidden;color:var(--ink)}
+.code.small{font-size:18px}.code.tiny{font-size:16px;line-height:1.4;padding:14px 18px}
+.code b{font-weight:600}.code .cm{color:var(--muted)}.code .err{color:var(--err)}
+.cy-kw{color:var(--cy-kw);font-weight:600}.cy-lbl{color:var(--cy-lbl)}.cy-str{color:var(--cy-str)}.cy-par{color:var(--cy-par)}
+
+table.kinds{width:100%;border-collapse:collapse;font-size:20px;margin-bottom:12px}
+table.kinds th{text-align:left;font-size:16px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em;padding:0 10px 8px 0;border-bottom:1.5px solid var(--panel-line)}
+table.kinds td{padding:8px 12px 8px 0;border-bottom:1px solid var(--panel-line);vertical-align:top}
+table.kinds td:first-child{white-space:nowrap}
+table.kinds.codes{font-size:18px}table.kinds.codes td{padding:6px 12px 6px 0}
+table.kinds.loops{margin-top:18px}
+table.kinds.runtime td{padding:10px 14px 10px 0}
+table.kinds.schema td:first-child{color:var(--muted);font-size:17px;padding-top:11px}
+table.kinds.schema td{line-height:1.9}
+
+.shot{border-radius:12px;overflow:hidden;border:1.5px solid var(--panel-line);background:#fff}
+.shot img{display:block;width:100%}
+.g4 .shot{height:300px;margin-bottom:12px;flex:none}.g4 .shot img{object-fit:cover;object-position:top left;height:100%}
+.shot.browser{background:#1a1b1d;height:100%;display:flex;align-items:center}
+.shot.framed{height:100%}.shot.framed img{height:100%;object-fit:contain;object-position:top left}
+
+.pipeline{display:flex;gap:10px;margin-bottom:26px}
+.stage{flex:1;background:var(--panel);border:1.5px solid var(--panel-line);border-radius:12px;padding:12px 16px;position:relative}
+.stage b{display:block;font-family:var(--mono);font-size:20px}.stage span{font-size:17px;color:var(--muted)}
+.stage:last-child{background:var(--accent-soft);border-color:var(--accent)}
+.relate-hero{display:flex;align-items:center;gap:24px;margin:0 0 26px}.relate-hero span{font-size:22px;color:var(--muted)}
+.mark.relate path{fill:var(--relate)}.neo-st0{fill:var(--neo-word)}.neo-st1{fill:var(--neo-mark)}
+.backends{display:flex;align-items:center;gap:12px;margin:6px 0 10px}.backends span{font-size:19px;color:var(--muted)}
+.backends b{font-size:22px;font-weight:500}
+.diagram{background:var(--panel);border:1.5px solid var(--panel-line);border-radius:16px;padding:24px;box-sizing:border-box;height:100%}
+.schema-svg{width:100%;height:100%}
+.schema-svg text{font-family:var(--sans);font-size:20px;fill:var(--ink);text-anchor:middle;dominant-baseline:auto}
+.schema-svg .srv rect{fill:var(--inset);stroke:var(--ink);stroke-width:1.6}
+.schema-svg .srv rect.run{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+.schema-svg .runt{fill:var(--accent);font-weight:600}
+.schema-svg .bun rect{fill:var(--inset);stroke:var(--muted);stroke-width:1.6;stroke-dasharray:6 4}
+.schema-svg .e path{fill:none;stroke:var(--muted);stroke-width:1.8}.schema-svg .sa{fill:var(--muted)}
+.schema-svg .e text{font-family:var(--mono);font-size:15px;fill:var(--muted)}.schema-svg .e text.l{text-anchor:start}
+.schema-svg .legend text{text-anchor:start;font-size:17px;fill:var(--muted)}
+.schema-svg .legend rect.run{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+.schema-svg .legend rect.bunr{fill:var(--inset);stroke:var(--muted);stroke-dasharray:4 3;stroke-width:1.6}
+table.links{width:100%;border-collapse:collapse;font-size:21px}
+table.links td{padding:12px 14px 12px 0;border-bottom:1px solid var(--panel-line);vertical-align:top}
+table.links a{font-family:var(--mono);font-size:19px;color:var(--accent);white-space:nowrap}
+.grid.auto{height:auto}
+table.links .desc{font-size:19px;color:var(--muted);margin-top:4px}
+.split>*,.grid>*{min-width:0}
+html.print .slide{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:none;border-radius:0}
+
+:root{--hl0:#C2185B;--hl1:#1F1F1F;--hl2:#0B5FBE;--hl3:#795E26;--hl4:#098658;--hl5:#0F7B6C;--hl6:#A31515} :root[data-theme=dark]{--hl0:#FF7AB2;--hl1:#E6E6E6;--hl2:#6CB6FF;--hl3:#DCDCAA;--hl4:#B5CEA8;--hl5:#4EC9B0;--hl6:#CE9178}
+.deps{display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:26px}
+.dep{background:var(--panel);border:1.5px solid var(--panel-line);border-radius:16px;padding:16px 22px;font-size:19px;line-height:1.3;box-sizing:border-box}
+.dep ul{margin-top:8px}.dep li{margin-bottom:5px}.dep .code{margin:12px 0 4px}
+.dhead{display:flex;align-items:center;gap:12px;margin-bottom:12px}.dhead h3{margin:0;font-size:22px}
+.dnum{display:inline-flex;width:30px;height:30px;border-radius:15px;align-items:center;justify-content:center;background:var(--accent);color:var(--bg);font-weight:600;font-size:17px;flex:none}
+.dstack{display:flex;flex-direction:column;align-items:center;height:318px;justify-content:flex-start}
+.dbox{border:1.5px solid var(--chip-line);background:var(--inset);border-radius:10px;padding:5px 14px;text-align:center;font-size:17px;line-height:1.25;min-width:220px;box-sizing:border-box}
+.dbox b{font-family:var(--mono);font-weight:600;font-size:16px;display:block}.dbox small{color:var(--muted);font-size:15px;display:block}
+.dbox.file{border-style:dashed;border-color:var(--muted)}
+.dbox.relate,.dbox.db{border-color:var(--accent);background:var(--accent-soft)}
+.dbox.side{border-style:dashed}
+.drow{display:flex;gap:0;justify-content:center;align-items:center;width:100%}.drow .dbox{min-width:0;flex:1}.harr{display:flex;align-items:center;width:64px;flex:none;position:relative;align-self:stretch}.harr:before{content:"";border:6px solid transparent;border-right:8px solid var(--accent);border-left:0}.harr:after{content:"";height:2px;flex:1;background:var(--accent)}.harr span{position:absolute;top:2px;left:14px;font-family:var(--mono);font-size:15px;color:var(--accent);font-weight:600}
+.darr{display:flex;flex-direction:column;align-items:center;height:34px;position:relative}
+.darr:before{content:"";width:2px;flex:1;background:var(--muted)}
+.darr:after{content:"";border:6px solid transparent;border-top:8px solid var(--muted);border-bottom:0}
+.darr span{position:absolute;left:calc(50% + 10px);top:9px;font-family:var(--mono);font-size:15px;color:var(--muted)}
+.darr.bolt:before{background:var(--accent)}.darr.bolt:after{border-top-color:var(--accent)}.darr.bolt span{color:var(--accent);font-weight:600}
+.runpath{display:flex;align-items:center;gap:12px;margin-top:16px;padding:10px 22px;border:1.5px solid var(--accent);background:var(--accent-soft);border-radius:12px;font-size:19px}
+.runpath b{margin-right:8px}.runpath i{font-style:normal;color:var(--muted);font-family:var(--mono);font-size:16px}
+.drow2{position:relative;display:flex;justify-content:center;width:100%}.drow2 .harr{position:absolute;left:calc(50% + 110px);width:38px;top:0;bottom:0}.drow2 .harr span{left:4px;top:-20px}.drow2 .side{position:absolute;left:calc(50% + 148px);right:-8px;min-width:0;top:0;bottom:0;padding:5px 6px}
+svg.arch{width:100%;height:100%;display:block}
+svg.arch text{font-family:var(--sans);fill:var(--ink)}
+svg.arch .t{font-size:25px;font-weight:600}svg.arch .s{font-size:19px;fill:var(--muted)}
+svg.arch .cloud{fill:none;stroke:var(--ink);stroke-width:2}svg.arch .tab{fill:var(--ink)}
+svg.arch .tabt{font-size:20px;font-weight:600;fill:var(--bg)}
+svg.arch .aura{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}svg.arch .auratab{fill:var(--accent)}
+svg.arch .express{fill:none;stroke:#ED7100;stroke-width:2}svg.arch .extab{fill:#ED7100}svg.arch .tabw{font-size:20px;font-weight:600;fill:#fff}
+svg.arch .act{fill:var(--panel);stroke:var(--muted);stroke-width:2}
+svg.arch .actg{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+svg.arch .w{fill:none;stroke:var(--muted);stroke-width:2.5}svg.arch .wd{fill:none;stroke:var(--muted);stroke-width:2.5;stroke-dasharray:6 6}
+svg.arch .ahf{fill:var(--muted)}
+svg.arch .wl{font-family:var(--mono);font-size:21px;font-weight:600;fill:var(--accent)}svg.arch .ws{font-size:17px;fill:var(--muted)}
+svg.arch .pill{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8}svg.arch .pill.ro{fill:none;stroke:var(--muted);stroke-dasharray:5 4}
+svg.arch .pt{font-family:var(--mono);font-size:19px;font-weight:600;fill:var(--accent)}svg.arch .pt.ro{fill:var(--muted)}
+svg.arch .box{fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:7 6}
+svg.arch .auth{fill:var(--panel);stroke:var(--panel-line);stroke-width:1.5}
+svg.arch .ah2{font-size:19px;font-weight:600;fill:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+svg.arch .a{font-size:19px}svg.arch .dot{fill:var(--accent)}svg.arch .dot.newdot{fill:#ED7100}
+svg.arch .new{font-family:var(--mono);font-size:17px;font-weight:600;fill:#ED7100;letter-spacing:.04em;text-transform:uppercase}
+.slide .body.arch-body{top:228px;bottom:64px}
+.badge{font-family:var(--mono);font-size:25px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#ED7100;border:2.5px solid #ED7100;border-radius:10px;padding:5px 16px 4px;margin-left:16px;vertical-align:8px}
+.badge.now{color:var(--accent);border-color:var(--accent)}
+</style></head>
+<body>
+<div class="bar"><button id="t">dark</button><span>AIP on AWS</span></div>
+<main id="deck"><section class="slide " data-n="1" data-v="0.9"><div class="kicker">Deploy · shared server · AIP 0.9</div><h1>AIP on AWS with Neo4j Aura <span class="badge now">Today</span></h1><p class="lede">The aip server and a read-only aip console run in one container. A token grants everything or read only.</p><div class="body arch-body"><svg class="arch" viewBox="0 0 1712 720" xmlns="http://www.w3.org/2000/svg"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs><rect class="cloud" x="560" y="10" width="1140" height="520" rx="6"/><rect class="tab" x="560" y="10" width="168" height="44"/><text class="tabt" x="644" y="40" text-anchor="middle">AWS Cloud</text><rect class="express" x="600" y="70" width="640" height="442" rx="6"/><rect class="extab" x="600" y="70" width="236" height="40"/><text class="tabw" x="718" y="97" text-anchor="middle">ECS Express Mode</text><rect class="aura" x="1340" y="70" width="320" height="250" rx="6"/><rect class="auratab" x="1340" y="70" width="168" height="40"/><text class="tabt" x="1424" y="97" text-anchor="middle">Neo4j Aura</text><g transform="translate(20,44)"><rect class="act" width="92" height="92" rx="46"/><g class="actg"><circle cx="46" cy="34" r="12"/><path d="M22 72c2-14 12-20 24-20s22 6 24 20"/></g></g><text class="t" x="132" y="70">Authors</text><rect class="pill" x="246.2" y="45" width="89.0" height="34" rx="8"/><text class="pt" x="290.7" y="69" text-anchor="middle">write</text><text class="s" x="132" y="98">people and coding agents</text><text class="s" x="132" y="124">token: read, run and publish</text><g transform="translate(20,214)"><rect class="act" width="92" height="92" rx="46"/><g class="actg"><rect x="24" y="32" width="44" height="34" rx="8"/><path d="M46 32V22"/><circle cx="46" cy="19" r="3.5"/><circle cx="37" cy="47" r="3.5"/><circle cx="55" cy="47" r="3.5"/><path d="M38 57H54M18 46V54M74 46V54"/></g></g><text class="t" x="132" y="240">Runners</text><rect class="pill" x="246.2" y="215" width="114.2" height="34" rx="8"/><text class="pt" x="303.3" y="239" text-anchor="middle">execute</text><text class="s" x="132" y="268">agents on the CLI, MCP or SDK</text><text class="s" x="132" y="294">token today: read, run and publish</text><g transform="translate(20,384)"><rect class="act" width="92" height="92" rx="46"/><g class="actg"><circle cx="41" cy="41" r="16"/><path d="M53 53L70 70"/></g></g><text class="t" x="132" y="410">Auditors</text><rect class="pill" x="260.8" y="385" width="76.4" height="34" rx="8"/><text class="pt" x="299.0" y="409" text-anchor="middle">read</text><text class="s" x="132" y="438">people reviewing runs</text><text class="s" x="132" y="464">token: read only</text><path class="w" d="M452 90H470M452 430H470M470 90V430"/><path class="w" d="M452 260H642" marker-end="url(#ah)"/><text class="wl" x="516" y="244" text-anchor="middle">HTTPS</text><text class="ws" x="516" y="284" text-anchor="middle">+ token</text><rect x="650" y="128" width="72" height="350" rx="10" fill="#8C4FFF"/><g transform="translate(640,257)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="46" r="9"/><circle cx="68" cy="20" r="7"/><circle cx="68" cy="46" r="7"/><circle cx="68" cy="72" r="7"/><path d="M33 46H61M31 41L61 23M31 51L61 69"/></g><text class="s" x="612" y="501">Load balancer · TLS</text><path class="w" d="M722 175H870" marker-end="url(#ah)"/><path class="w" d="M722 430H870" marker-end="url(#ah)"/><rect class="box" x="790" y="118" width="430" height="374" rx="8"/><text class="s" x="1208" y="142" text-anchor="end">one container</text><g transform="translate(876.0,142.0)"><rect width="92" height="92" rx="10" fill="#ED7100"/><g transform="scale(1.0)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M46 16L72 30V62L46 76L20 62V30Z"/><path d="M20 30L46 44L72 30M46 44V76"/></g></g><text class="t" x="984" y="200" text-anchor="start">aip server</text><text class="s" x="984" y="228" text-anchor="start">checks every token</text><g transform="translate(876.0,384.0)"><rect width="92" height="92" rx="10" fill="#ED7100"/><g transform="scale(1.0)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="18" y="22" width="56" height="38" rx="5"/><path d="M36 74H56M46 60V74M28 34H50M28 44H42"/></g></g><text class="t" x="984" y="426" text-anchor="start">aip console</text><text class="s" x="984" y="454" text-anchor="start">read-only page</text><path class="w" d="M922 384V240" marker-end="url(#ah)"/><text class="ws" x="936" y="318">the page&#8217;s API calls,</text><text class="ws" x="936" y="340">with the viewer&#8217;s token</text><path class="w" d="M968 165H1434" marker-end="url(#ah)"/><text class="wl" x="1290" y="150" text-anchor="middle">Bolt</text><text class="ws" x="1290" y="190" text-anchor="middle">encrypted</text><g transform="translate(1444.0,142.0)"><rect width="92" height="92" rx="10" fill="#014063"/><g transform="scale(1.0)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="46" cy="24" rx="24" ry="9"/><path d="M22 24V68c0 5 11 9 24 9s24-4 24-9V24M22 46c0 5 11 9 24 9s24-4 24-9"/></g></g><text class="t" x="1500" y="270" text-anchor="middle">Graph database</text><text class="s" x="1500" y="298" text-anchor="middle">catalog · record of runs</text><g transform="translate(1344.0,394.0)"><rect width="72" height="72" rx="10" fill="#DD344C"/><g transform="scale(0.782608695652174)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="42" width="44" height="32" rx="5"/><path d="M33 42V32a13 13 0 0 1 26 0V42"/><circle cx="46" cy="57" r="4" fill="#fff"/></g></g><text class="t" x="1430" y="424" text-anchor="start">Secrets Manager</text><text class="s" x="1430" y="452" text-anchor="start">tokens, database password</text><text class="ws" x="1430" y="476">read by the aip server at start</text><rect class="auth" x="560" y="548" width="1140" height="166" rx="10"/><text class="ah2" x="584" y="582">Auth</text><circle class="dot" cx="676" cy="575" r="5"/><text class="a" x="694" y="582">Every call carries a bearer token. The aip server checks it against the permission the call needs: read,</text><text class="a" x="694" y="607">run or publish.</text><circle class="dot" cx="676" cy="632" r="5"/><text class="a" x="694" y="639">Two kinds of token today: all three permissions, or read only. So a runner's token can also publish.</text><circle class="dot" cx="676" cy="664" r="5"/><text class="a" x="694" y="671">aip console is reached the same way, over HTTPS with a token. It holds none of its own: each person</text><text class="a" x="694" y="696">pastes theirs, kept for that browser tab.</text></svg></div><footer><span>AIP 0.9 · as deployed</span><span>Run and Studio stay on your own machine, with aip-console</span></footer></section><section class="slide " data-n="2" data-v="roadmap"><div class="kicker">Deploy · shared server · roadmap</div><h1>AIP on AWS with Neo4j Aura <span class="badge">Roadmap</span></h1><p class="lede">aip console becomes its own supported service, and a runner&#8217;s token can no longer publish.</p><div class="body arch-body"><svg class="arch" viewBox="0 0 1712 720" xmlns="http://www.w3.org/2000/svg"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs><rect class="cloud" x="560" y="10" width="1140" height="520" rx="6"/><rect class="tab" x="560" y="10" width="168" height="44"/><text class="tabt" x="644" y="40" text-anchor="middle">AWS Cloud</text><rect class="express" x="600" y="70" width="640" height="442" rx="6"/><rect class="extab" x="600" y="70" width="236" height="40"/><text class="tabw" x="718" y="97" text-anchor="middle">ECS Express Mode</text><rect class="aura" x="1340" y="70" width="320" height="250" rx="6"/><rect class="auratab" x="1340" y="70" width="168" height="40"/><text class="tabt" x="1424" y="97" text-anchor="middle">Neo4j Aura</text><g transform="translate(20,44)"><rect class="act" width="92" height="92" rx="46"/><g class="actg"><circle cx="46" cy="34" r="12"/><path d="M22 72c2-14 12-20 24-20s22 6 24 20"/></g></g><text class="t" x="132" y="70">Authors</text><rect class="pill" x="246.2" y="45" width="89.0" height="34" rx="8"/><text class="pt" x="290.7" y="69" text-anchor="middle">write</text><text class="s" x="132" y="98">people and coding agents</text><text class="s" x="132" y="124">token: read, run and publish</text><g transform="translate(20,214)"><rect class="act" width="92" height="92" rx="46"/><g class="actg"><rect x="24" y="32" width="44" height="34" rx="8"/><path d="M46 32V22"/><circle cx="46" cy="19" r="3.5"/><circle cx="37" cy="47" r="3.5"/><circle cx="55" cy="47" r="3.5"/><path d="M38 57H54M18 46V54M74 46V54"/></g></g><text class="t" x="132" y="240">Runners</text><rect class="pill" x="246.2" y="215" width="114.2" height="34" rx="8"/><text class="pt" x="303.3" y="239" text-anchor="middle">execute</text><text class="s" x="132" y="268">agents on the CLI, MCP or SDK</text><text class="s" x="132" y="294">token: read and run only <tspan class="new">new</tspan></text><g transform="translate(20,384)"><rect class="act" width="92" height="92" rx="46"/><g class="actg"><circle cx="41" cy="41" r="16"/><path d="M53 53L70 70"/></g></g><text class="t" x="132" y="410">Auditors</text><rect class="pill" x="260.8" y="385" width="76.4" height="34" rx="8"/><text class="pt" x="299.0" y="409" text-anchor="middle">read</text><text class="s" x="132" y="438">people reviewing runs</text><text class="s" x="132" y="464">token: read only</text><path class="w" d="M452 90H470M452 430H470M470 90V430"/><path class="w" d="M452 260H642" marker-end="url(#ah)"/><text class="wl" x="516" y="244" text-anchor="middle">HTTPS</text><text class="ws" x="516" y="284" text-anchor="middle">+ token</text><rect x="650" y="128" width="72" height="350" rx="10" fill="#8C4FFF"/><g transform="translate(640,257)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="46" r="9"/><circle cx="68" cy="20" r="7"/><circle cx="68" cy="46" r="7"/><circle cx="68" cy="72" r="7"/><path d="M33 46H61M31 41L61 23M31 51L61 69"/></g><text class="s" x="612" y="501">Load balancer · TLS</text><path class="w" d="M722 175H870" marker-end="url(#ah)"/><path class="w" d="M722 430H870" marker-end="url(#ah)"/><rect class="box" x="790" y="118" width="430" height="140" rx="8"/><text class="s" x="1208" y="142" text-anchor="end">its own service</text><rect class="box" x="790" y="352" width="430" height="140" rx="8"/><text class="s" x="1208" y="376" text-anchor="end">its own service <tspan class="new">new</tspan></text><g transform="translate(876.0,142.0)"><rect width="92" height="92" rx="10" fill="#ED7100"/><g transform="scale(1.0)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M46 16L72 30V62L46 76L20 62V30Z"/><path d="M20 30L46 44L72 30M46 44V76"/></g></g><text class="t" x="984" y="200" text-anchor="start">aip server</text><text class="s" x="984" y="228" text-anchor="start">checks every token</text><g transform="translate(876.0,384.0)"><rect width="92" height="92" rx="10" fill="#ED7100"/><g transform="scale(1.0)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="18" y="22" width="56" height="38" rx="5"/><path d="M36 74H56M46 60V74M28 34H50M28 44H42"/></g></g><text class="t" x="984" y="426" text-anchor="start">aip console</text><text class="s" x="984" y="454" text-anchor="start">read-only page</text><path class="w" d="M922 384V240" marker-end="url(#ah)"/><text class="ws" x="936" y="318">the page&#8217;s API calls,</text><text class="ws" x="936" y="340">with the viewer&#8217;s token</text><path class="w" d="M968 165H1434" marker-end="url(#ah)"/><text class="wl" x="1290" y="150" text-anchor="middle">Bolt</text><text class="ws" x="1290" y="190" text-anchor="middle">encrypted</text><g transform="translate(1444.0,142.0)"><rect width="92" height="92" rx="10" fill="#014063"/><g transform="scale(1.0)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="46" cy="24" rx="24" ry="9"/><path d="M22 24V68c0 5 11 9 24 9s24-4 24-9V24M22 46c0 5 11 9 24 9s24-4 24-9"/></g></g><text class="t" x="1500" y="270" text-anchor="middle">Graph database</text><text class="s" x="1500" y="298" text-anchor="middle">catalog · record of runs</text><g transform="translate(1344.0,394.0)"><rect width="72" height="72" rx="10" fill="#DD344C"/><g transform="scale(0.782608695652174)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="42" width="44" height="32" rx="5"/><path d="M33 42V32a13 13 0 0 1 26 0V42"/><circle cx="46" cy="57" r="4" fill="#fff"/></g></g><text class="t" x="1430" y="424" text-anchor="start">Secrets Manager</text><text class="s" x="1430" y="452" text-anchor="start">tokens, database password</text><text class="ws" x="1430" y="476">read by the aip server at start</text><rect class="auth" x="560" y="548" width="1140" height="166" rx="10"/><text class="ah2" x="584" y="582">Auth</text><circle class="dot" cx="676" cy="575" r="5"/><text class="a" x="694" y="582">Every call carries a bearer token. The aip server checks it against the permission the call needs: read,</text><text class="a" x="694" y="607">run or publish.</text><circle class="dot newdot" cx="676" cy="632" r="5"/><text class="a" x="694" y="639">Each token lists its permissions, so a runner gets read and run without publish. <tspan class="new">new</tspan></text><circle class="dot newdot" cx="676" cy="664" r="5"/><text class="a" x="694" y="671">aip console runs as its own service and opens on a sign-in screen: a person enters their token once, and</text><text class="a" x="694" y="696">the browser remembers it until they sign out. <tspan class="new">new</tspan></text></svg></div><footer><span>Roadmap · issue #35</span><span>Run and Studio stay on your own machine, with aip-console</span></footer></section></main>
+<script>
+const r=document.documentElement,b=document.getElementById('t'),q=new URLSearchParams(location.search);
+function set(t){r.dataset.theme=t;b.textContent=t==='dark'?'light':'dark';try{localStorage.setItem('deck-theme',t)}catch(e){}}
+let s='light';try{s=q.get('theme')||localStorage.getItem('deck-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}
+set(s);b.onclick=()=>set(r.dataset.theme==='dark'?'light':'dark');
+if(q.has('slide')){r.classList.add('one');document.querySelectorAll('.slide').forEach(e=>{if(e.dataset.n!==q.get('slide'))e.remove()})}
+else if(q.has('print')){r.classList.add('print')}
+else{const fit=()=>r.style.setProperty('--k',Math.min(1,(innerWidth-32)/1920));fit();addEventListener('resize',fit)}
+</script>
+</body></html>
