@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **The README on PyPI.** Its images and its links to files showed as broken there. The build now points them at this release's files on GitHub.
+
 ## [0.9.0] — 2026-11-18
 
 0.9 replaces the YAML procedure format with a small language. A procedure is now a folder holding `procedure.aip`, which a compiler checks and turns into one file, a bundle (`.rl`), and every run happens on the machine that starts it while a server keeps the catalog and the record. **This release is breaking: a 0.8 skill does not load, and there is no upgrade tool.** An old procedure is rewritten by hand or with `make_procedure`, given the old folder as its material (`docs/upgrading.md`). The plan was aip#29, and the notes written milestone by milestone are in this file's history before this release.
