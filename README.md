@@ -356,6 +356,8 @@ Tool-call counts were about equal, and wall clock was lower on the AIP side in t
 
 ## Development & Contributing
 
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says how to ask a question, report a bug, propose a change and send a pull request.
+
 ```bash
 uv sync --group dev        # everything, editable, with pytest
 uv run pytest -q           # every test; the Neo4j half of the server's suite skips unless NEO4J_URI is set
@@ -366,7 +368,7 @@ The compiler, the runtime, the server and the client are one package (`src/aip/`
 
 ### Versioning and releases
 
-The package has one version; the language has its own (`LANGUAGE_VERSION`, `0.9`), which moves only when the language changes. `aip --version` prints both. The rules are in the [roadmap](https://github.com/zach-blumenfeld/aip/issues/20) and in [`AGENTS.md`](AGENTS.md).
+The package has one version; the language has its own (`LANGUAGE_VERSION`, `0.9`), which moves only when the language changes. `aip --version` prints both. The rules are in [`AGENTS.md`](AGENTS.md#versioning).
 
 ### Changelog
 

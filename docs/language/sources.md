@@ -1,61 +1,26 @@
-# Where everything is
+# Notes from building 0.9
 
-For the agent implementing a milestone of the 0.9 plan (issue #29 on `zach-blumenfeld/aip`).
-Every pointer here was checked on 2026-11-09 (the Relate section on 2026-11-11). If one is dead, fix it here in the same commit.
+Where the engine, the decision model and the rest of 0.9 come from, what was verified about them,
+and what each milestone of the 0.9 plan ([#29](https://github.com/zach-blumenfeld/aip/issues/29),
+closed; 0.9.0 shipped on 2026-11-18) left for the next one. For how the repository works today read
+`AGENTS.md`, its repo map first; for the language, `spec.md`. Where these notes disagree with
+either, or with the code, the notes are the old ones.
+
+The first sections are reference and are kept correct. The log under "Milestone notes" is history,
+as written on its dates.
 
 ## This repository
 
-- The worktree is `~/dev/aip-0.9` on branch `release-0.9.0` of the public `zach-blumenfeld/aip`;
-  push to `origin`. Until 2026-11-11 it was the private mirror `zach-blumenfeld/aip-dev`, archived
-  the day Relate was announced (AGENTS.md, "The 0.9 branch"); the checkout may still carry a `dev`
-  remote pointing at it.
-- **The 0.8 code you are replacing is in this same tree**: the runtime under `src/aip/`, the server
-  under `src/aip/server/`, the Neo4j backend at `src/aip/server/backends/neo4j.py`, the skills
-  under `skills/`, the examples under `examples/`. The language is `src/aip/compiler/` (until L5,
-  2026-11-09, it was the separate package `aip-spec` under `packages/`; the old format's prose
-  is `docs/archive/specification-0.8.md`).
-  AGENTS.md's repo map describes it. Read the piece you replace before replacing it; the records,
-  the governance queries and the HTTP contract carry over in shape.
-- **The server is on the new store since S1** (2026-11-09): `src/aip/server/store.py` and the two
-  backends, described in `docs/server-design.md`. Since S2 a client set to `aip config server local`
-  starts one for itself (`src/aip/client/local.py`: port 8247, the default store file, stops when
-  idle; `aip server --local --stop` stops it, and `AIP_LOCAL_PORT`, `AIP_LOCAL_DATA` move it for a
-  proof that must not touch the real store). The old `cypherlite-backend` branch was
-  the 0.8 attempt at a Relate backend and is only history now. The server's tests want a Neo4j to run their
-  second half: on this machine the container `aip-test-neo4j` (bolt `localhost:17687`, user
-  `neo4j`; the password is in its `NEO4J_AUTH`) is kept for that, and the suite deletes every node
-  the store writes there, so never point `NEO4J_URI` at a database that matters.
-- **The language**: `docs/language/spec.md` (and `docs/language/queries.md`, the Cypher queries over a bundle) (the law), `docs/language/runtime.md`,
-  `docs/language/limitations.md`, `docs/language/no-expressions.md`, `docs/language/end-to-end.md`,
-  `docs/archive/plan-questions-0.9.md` (the 26 decisions and why). Programs under
-  `examples/language/`. The VS Code grammar under `editors/vscode`.
-- The design archive is the private repo `zach-blumenfeld/aip-lang` (copied at its commit
-  9845671). Nothing there is newer than this tree.
-
-## The console
-
-**It is `console/` in this repository since C1** (2026-11-09, plan open item 13): `git subtree
-add --prefix=console dev-console console-0.9.0` brought it with its history from
-`zach-blumenfeld/aip-console-dev` (the private mirror of `zach-blumenfeld/aip-console`, archived 2026-11-11; this
-checkout's remote `dev-console`, and the local checkout `~/dev/aip-inspector`), whose commit
-f30ed95 is the last there. That mirror is the archive now: nothing newer is in it, and console
-work happens here. `console/AGENTS.md` describes the launcher, the step graph, the Studio, the API client
-and the tests; the e2e harness runs this checkout's `aip` (`AIP_REPO`, default `..`). It stays
-its own npm package (`aip-console`) with its own version, changelog and release workflow
-(`.github/workflows/console-release.yml`, tag `console-vX.Y.Z`), and `pyproject.toml` keeps
-`console/` out of the sdist, so nothing of it reaches PyPI. Its tests need Node 24 and npm:
-`npm install && npm run typecheck && npm test && npm run e2e` in `console/`.
-
-**The step graph (C3, 2026-11-09)** is `console/src/graph/`, ported from the 0.8 console
-(`git show 9cdf691^2:src/views/StepGraph.tsx`, `src/graph/layout.ts`, `dataflow.ts`,
-`src/views/Traffic.tsx`) onto the 0.9 graph. `console/docs/screenshots/c3/` holds a picture of each
-mode as C3 drew it, with loops as frames; `console/docs/screenshots/loops/` holds them as they are
-drawn now, a loop as a node with its body beside it (both copied from `.aip-e2e/screenshots/`,
-which `e2e/graph.spec.ts` writes on every run). Two
-things the record taught it, for whoever reads a run next: a run paused inside a `For` has
-`position` on the loop, and `pause.step` names the step; and an `Until` that holds where its
-answer is produced ends the pass at that step (`exit.where`), so that step did not go on to the
-next one.
+- **The server's tests run over two backends.** The Neo4j half runs when `NEO4J_URI` is set and
+  deletes every node the store writes there, so never point it at a database that matters.
+- **A proof that must not touch the real local store** sets `AIP_LOCAL_PORT` and `AIP_LOCAL_DATA`
+  (the local server's defaults are port 8247 and the default store file; `aip server --local
+  --stop` stops it), and `AIP_HOME` for the run files and the bundle cache.
+- **A run's record, for whoever reads one**: a run paused inside a `For` has `position` on the
+  loop, and `pause.step` names the step; an `Until` that holds where its answer is produced ends
+  the pass at that step (`exit.where`), so that step did not go on to the next one.
+- **The language was designed in a private repository** and copied here on 2026-11-08; nothing
+  there is newer than this tree. The decisions and why are `docs/archive/plan-questions-0.9.md`.
 
 ## Relate
 
@@ -84,33 +49,52 @@ runs every bundle test on every push, and no token or wheel download is involved
 
 TypeSafe. The resolver is `src/aip/model/typesafe.py` (`TypeSafeResolver`, since R2; `typesafe_sdk`:
 `TypeSafeClient`, `Noul`, `Choice`, `Score`; dependency `typesafe-sdk>=0.7.1` in `pyproject.toml`).
-`src/aip/client/resolver.py` is the 0.8 one, dead until R3 rewrites the client around the new
-resolver and the key in `aip config`. Answer shapes the language expects are spec 2.4; the mapping
+Answer shapes the language expects are spec 2.4; the mapping
 from the SDK's `NoulAnswer`, `ChoiceAnswer`, `ScoreAnswer` is in `typesafe.answer_object`: `value`,
 `confidence` (`|2·noul−1|` for noul, the SDK's own for the others), `probabilities`, and `score` for
 a score question. Docs: https://docs.typesafe.ai/ (returned 308 to its new home on 2026-11-09;
 follow the redirect). The key lives in `aip config`, never in the repo. Tests use the scripted
-resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for any proof before D1.
+resolver and a fake client (`tests/test_typesafe.py`), so no test needs a key.
 
 ## The skill and `make_procedure` (since K1, 2026-11-09)
 
 - **One skill, `skills/aip/`**: `SKILL.md` (find, run, answer a pause, write) and
   `references/language.md` (the language on one page). `aip skill install [agent | --path DIR]`
-  writes it; `aip-runtime` and `aip-compile` are gone from the tree (they are on public `main`
-  and in this repository's history), and `install` removes the folders an earlier `aip` recorded.
+  writes it; `aip-runtime` and `aip-compile`, the skills of 0.8, are gone from the tree, and `install` removes the folders an earlier `aip` recorded.
   Zach reviews this skill line by line: change it in small diffs.
 - **`make_procedure`** is `examples/language/make_procedure/` and ships compiled as
   `src/aip/server/bundles/make_procedure.rl`, which every server publishes on its first start.
   The `.rl` is a binary committed to the repository; when the folder changes, or the graph the
   compiler derives does, compile it again with the command in `src/aip/server/builtins.py`
   (`tests/test_make_procedure.py` fails until you do). Its `assets/language.md` is a copy of the
-  skill's language page, held equal by `tests/test_skill.py`; the page is interpolated into the
+  skill's language page, as are `references/language.md` in `build_procedure` and `edit_procedure`,
+  all held equal by `tests/test_skill.py`; the page is interpolated into the
   procedure's prompts, so it must not contain `{name}`, `{description}`, `{materials}`, `{path}`
   or `{diagnostics}` in braces.
 - Its `compile` step imports `aip.compiler` from the interpreter that runs `aip` (scripts are
   launched with `sys.executable`), so it needs no `aip` on `PATH` and no Relate.
 
-## What S3 left for whoever comes next (2026-11-09)
+## Agent frameworks
+
+`aip mcp` is `src/aip/mcp.py` since M1 (2026-11-09), described in `docs/mcp.md`, on the MCP
+Python SDK **2.x** (`mcp` 2.3.0 in `uv.lock`): the server class is `mcp.server.mcpserver.MCPServer`
+and the client `mcp.Client`; 1.x's `FastMCP` and its examples on the web no longer import. The
+2026-07-28 protocol has no `initialize` handshake and makes the client's info optional, so read
+the client's name per request (`ctx.session.client_params`), as `aip.mcp.client_name` does.
+`examples/agents/mcp-smoke/run.py` is a working client to copy from.
+
+Each is reached over MCP (`aip mcp`, stdio). Use each framework's own MCP client; their docs are
+public and move fast, so read them when you need them: Google ADK (`google-adk`, MCPToolset), LangGraph
+(`langchain-mcp-adapters`), Microsoft Agent Framework (`agent-framework`, MCP tools), Strands
+(`strands-agents`, MCP client). Claude Code and Codex CLI take an MCP server from their config
+files.
+
+## Milestone notes
+
+History, one section per milestone of #29, in the order they were done. Paths are as they were on
+the date: `console/src/canvas/` (C2) went at C4, for one.
+
+### What S3 left for whoever comes next (2026-11-09)
 
 - **A run's record is not the run file's `history` alone.** The engine appends a `For` pass's
   entries when its batch completes; `aip.model.engine.recorded_history` adds the entries of the
@@ -123,7 +107,7 @@ resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for a
   failures as ordinary results; it reads `self._tool_manager`, a private attribute of the SDK
   (2.3.0). `tests/test_mcp.py` fails if a new SDK moves it.
 
-## What L7 left (2026-11-09)
+### What L7 left (2026-11-09)
 
 - **`Again` is gone; every cycle is a loop node.** A check and its fix are both in the loop
   body (spec 2.6, plan question 46). Old material still shows the other shape: the reviews
@@ -135,7 +119,7 @@ resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for a
   the graph's schema changes (L7 did for ticket-triage); the `*.run.json` records beside them
   are runs of billing-support, fixed-policy and dynamic-policy, which L7 did not touch.
 
-## What C2 left (2026-11-09)
+### What C2 left (2026-11-09)
 
 - **The Studio edits text, never the graph.** `console/src/canvas/edit.ts` turns each card operation
   into text edits at the spans `aip compile --json` puts on nodes and edges (1-based, `end_column`
@@ -153,7 +137,7 @@ resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for a
   plain ranges, so the extension can apply them as a `WorkspaceEdit` when it does. Folder mode has
   no Studio (there is no server to save a draft to).
 
-## What K2 left (2026-11-09)
+### What K2 left (2026-11-09)
 
 - **`aip export <target> --skill DIR`** is `src/aip/compiler/skill.py` (`render_skill` over the
   graph, `export_skill` writing the folder) and `Client.export_skill`; `tests/test_export_skill.py`
@@ -165,7 +149,7 @@ resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for a
 - **A user-level `~/.config/aip/server.toml` with `server.inspector` in it stops `aip server`**
   (that key went in 0.6a0). The one on this machine has it; K2's proof passed `--config` a scratch file.
 
-## What D1 left (2026-11-09)
+### What D1 left (2026-11-09)
 
 - **`docs/demo/local.md` is the script** (removed 2026-11-18 as stale; it is in the git history). Sections 0 to 4 and 6 ran on this machine from a clean
   config (`AIP_CONFIG`, `AIP_LOCAL_PORT`, `AIP_LOCAL_DATA` pointed at `/tmp/aip-d1`, the key
@@ -179,7 +163,7 @@ resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for a
   discount or credit" came back true at confidence 0.04 to 0.36, under the aggregation's 0.7, and
   the run failed at its cap. The script uses policies that say what the work does.
 
-## What A1 left (2026-11-10)
+### What A1 left (2026-11-10)
 
 - **Three built-ins shipped** (`build_procedure`, `edit_procedure`, `make_procedure`; `assist`
   since R7); the counts in `tests/test_make_procedure.py`, `test_local_server.py`,
@@ -189,7 +173,7 @@ resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for a
   R7's runs started from runs and R8's person marker were all removed by A3, below; their
   history is in git (commits 18a540d, 9d49b53, d0bedb1, e6460bc).
 
-## What C4 left (2026-11-10)
+### What C4 left (2026-11-10)
 
 - **The card canvas is gone** (`console/src/canvas/`): the procedure page has no `cards` mode and a
   run's page no canvas. Its model moved to `console/src/graph/bundle.ts` (the step graph is built on
@@ -208,7 +192,7 @@ resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for a
 - **Not done:** the real pass with the configured model is Zach's (the plan's proof says so); the
   page shows a run's tool calls in the pane but not on History's record of it.
 
-## What A3 left (2026-11-12)
+### What A3 left (2026-11-12)
 
 - **`aip agent` is `src/aip/agent.py`** (`docs/agent.md`): `Client.ask` runs `assist` and answers
   each pause with one call to `aip.chat.ChatClient` (moved from the removed answerer package), no
@@ -238,7 +222,7 @@ resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for a
 - **The console called the run-ahead verb until C6** (below). Old run files with R7's keys still
   load (`RunFile.load` drops keys it does not know).
 
-## What C6 left (2026-11-12)
+### What C6 left (2026-11-12)
 
 - **The console drives a run as `aip agent` does.** The launcher (`console/bin/aip-console.mjs`,
   `stream` and `nextOf`) runs `aip run --progress`; at a pause whose step is not one of the run's
@@ -256,7 +240,7 @@ resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for a
 - `console/e2e/orchestrated.spec.ts` (R7's parent link) is removed, and with it the record's
   `parent`, `tokens`, `children` and `budget_tokens` in `src/api/types.ts` and `Record.tsx`.
 
-## What A4 left (2026-11-12)
+### What A4 left (2026-11-12)
 
 - **`src/aip/agent.py` is the loop, whole** (19 lines, one function of four parameters, shown
   verbatim in `docs/agent.md`; `tests/test_agent.py` fails if it grows past 40 lines, gains a
@@ -281,29 +265,3 @@ resolver and a fake client (`tests/test_typesafe.py`), so no key is needed for a
   `aip run`'s object plus `session`. `Outcome`, `Sessions`, `pause_view` in `aip.agent`, the
   `on_event` of `Client.ask` and its progress events went; `AgentError` is `aip.NoAgentModel`.
 - **A same-session repeat** still reads as a reply to the last note, as in A3.
-
-## Agent frameworks (track D2)
-
-`aip mcp` is `src/aip/mcp.py` since M1 (2026-11-09), described in `docs/mcp.md`, on the MCP
-Python SDK **2.x** (`mcp` 2.3.0 in `uv.lock`): the server class is `mcp.server.mcpserver.MCPServer`
-and the client `mcp.Client`; 1.x's `FastMCP` and its examples on the web no longer import. The
-2026-07-28 protocol has no `initialize` handshake and makes the client's info optional, so read
-the client's name per request (`ctx.session.client_params`), as `aip.mcp.client_name` does.
-`examples/agents/mcp-smoke/run.py` is a working client to copy from.
-
-Each is reached over MCP (`aip mcp`, stdio). Use each framework's own MCP client; their docs are
-public and move fast, so read them at D2 time: Google ADK (`google-adk`, MCPToolset), LangGraph
-(`langchain-mcp-adapters`), Microsoft Agent Framework (`agent-framework`, MCP tools), Strands
-(`strands-agents`, MCP client). Claude Code and Codex CLI take an MCP server from their config
-files.
-
-## Process
-
-- Plan: https://github.com/zach-blumenfeld/aip/issues/29. Tick, comment, commit, push to `origin`.
-- Public plan issues for context on how 0.7 and 0.8 were run: `gh issue view 18 -R
-  zach-blumenfeld/aip` and `19` (closed 2026-11-11, superseded by this plan).
-- Zach's constraints that are not in code: the design conversation stays in his `~/Documents` and
-  never enters a repo; keyword lists are maintained only in the spec's glossary (the console
-  colours `procedure.aip` from the extension's grammar for that reason, and keeps no list of its
-  own); the console stays its own npm package (it was to stay its own repository too, until plan
-  open item 13 moved it into `console/` here).
