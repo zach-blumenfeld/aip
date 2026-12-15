@@ -231,14 +231,20 @@ Every step, answer and pause is recorded against the exact bundle that ran.
 
 ## Project Structure
 
-Everything is in this repository:
+This repository contains three distinct parts: two packages, each versioned on their own, and the code editor extensions.
 
-| package | where | what it holds | install |
-|---|---|---|---|
-| `agent-instruction-protocol` (PyPI) | `src/aip/` | the `aip` command and the Python SDK: the language's compiler (`aip compile`, `fmt`, `export`), the runtime, `aip agent`, `aip mcp`, `aip server` with its two backends, the `aip` skill ([`skills/aip/`](skills/aip/)) and the example programs ([`examples/language/`](examples/language/)) | `uv tool install agent-instruction-protocol` |
-| `aip-console` (npm) | [`console/`](console/) | the web console: the catalog, each procedure as a step graph with its source, the Studio, the run console, history and audit, over a running `aip server` | `npx aip-console --server URL` |
+- **The Python package**, [`src/aip/`](src/aip/), on PyPI as `agent-instruction-protocol`. This is AIP itself: the `aip` command, the Python SDK, the language's compiler, the runtime, the MCP server and `aip server`.
+- **The console**, [`console/`](console/), on npm as `aip-console`. This is the web interface over a running `aip server`: the catalog, each procedure as a step graph, the Studio, and the history and audit of runs. Run it with `npx aip-console --server URL`.
+- **Code editor extensions**, [`editors/`](editors/). Today there is one, for VS Code ([`editors/vscode/`](editors/vscode/)), which also works in Cursor and Windsurf: it colours `procedure.aip`, shows the compiler's errors as you type and previews the graph. It is not in a marketplace yet, so it is [built and installed from this repository](editors/vscode/README.md#install).
 
-The VS Code extension for `procedure.aip` is [`editors/vscode/`](editors/vscode/).
+Other folders include:
+
+- [`docs/`](docs/): the guides, the design documents and the language's specification.
+- [`examples/`](examples/): example procedures, and a small client for `aip mcp`.
+- [`skills/`](skills/): the `aip` skill, which teaches an agent to find, run and write procedures.
+- [`tests/`](tests/): the Python package's tests.
+- [`scripts/`](scripts/): the check that a fresh install works, run by CI.
+- [`img/`](img/): images for this README.
 
 ## Install and Deploy
 
