@@ -25,6 +25,8 @@ FILES = [
     SITE / "theme-teal.css",    # style.css says which theme is on
     SITE / "theme-blue.css",
     SITE / "logo.webp",
+    SITE / "architecture-light.webp",    # pictures of docs/figures/aip-end-to-end.html, in the site's colors
+    SITE / "architecture-dark.webp",
     SITE / "icon.png",
     SITE / "card.png",    # the preview a shared link shows; card.html is its source
     REPO / "install.sh",

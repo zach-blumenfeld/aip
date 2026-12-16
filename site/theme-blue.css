@@ -2,6 +2,7 @@
    Every color of the site is here, light then dark; style.css says which theme is on. */
 :root {
   --floor:        #f4f5f7;  /* page background */
+  --floor-2:      #e8ecf1;  /* behind every other section */
   --ink:          #14171c;  /* text */
   --soft:         #55606d;  /* quiet text */
   --line:         #cfd7e1;  /* thin rules and plain borders */
@@ -21,6 +22,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --floor:        #111316;
+    --floor-2:      #181b20;
     --ink:          #f3f4f6;
     --soft:         #a7b1bd;
     --line:         #30363e;

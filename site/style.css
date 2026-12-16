@@ -13,14 +13,16 @@
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--floor); color: var(--ink); font: 1.125rem/1.6 var(--body); }
 .wrap { width: min(100% - 2.5rem, 66rem); margin-inline: auto; }
-section { margin-block: 0 5rem; }
+section { padding-block: 4rem; }
+/* every other section on a slightly different floor, edge to edge: where one ends, without a line */
+.tint { background: var(--floor-2); box-shadow: 0 0 0 100vmax var(--floor-2); clip-path: inset(0 -100vmax); }
 p { max-width: 42rem; margin: 0 0 1.25rem; }
 a { color: inherit; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: .2em; }
 a:hover { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 h1, h2, h3, .name { font-weight: 750; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; }
 h3 { font-size: 1.25rem; margin: 0 0 .4rem; }
-h2 { font-size: clamp(1.6rem, 3vw, 1.9rem); margin: 0 0 1rem; scroll-margin-top: 1.5rem; }
+h2 { font-size: clamp(1.6rem, 3vw, 1.9rem); margin: 0 0 1rem; scroll-margin-top: 3rem; }
 /* a section's title and the lines around its content sit in the middle */
 .wrap > h2, .wrap > h2 ~ p { text-align: center; margin-inline: auto; }
 
@@ -30,7 +32,7 @@ h2 { font-size: clamp(1.6rem, 3vw, 1.9rem); margin: 0 0 1rem; scroll-margin-top:
 nav { display: flex; gap: 1.5rem; font-size: 1rem; }
 nav a { text-decoration: none; padding-block: .4rem; }
 
-.hero { display: grid; grid-template-columns: 1.35fr 1fr; align-items: center; gap: 2.5rem 3rem; margin-block: 2rem 4rem; }
+.hero { display: grid; grid-template-columns: 1.35fr 1fr; align-items: center; gap: 2.5rem 3rem; padding-block: 1.5rem 4rem; }
 .lede { margin: .5rem 0 0; font-size: 1.4rem; line-height: 1.35; max-width: none; color: var(--soft); text-wrap: balance; }
 @media (min-width: 70rem) { .lede { white-space: nowrap; } }
 h1 { font-size: clamp(2.1rem, 4.2vw, 2.75rem); margin: 0; }
@@ -70,7 +72,6 @@ button .done, .copied .copy { display: none; }
 .comment { flex: 1 0 100%; margin: 0; max-width: none; color: var(--soft); font: clamp(.95rem, 1.5vw, 1.1rem)/1.5 var(--mono); }
 .bar.small code, .bar.small .prompt { font-size: clamp(1.05rem, 1.7vw, 1.25rem); }
 .status { min-height: 1.6em; margin: .5rem 0 0; color: var(--soft); font-size: 1rem; text-align: center; max-width: none; }
-.install { margin-bottom: 3.5rem; }
 
 .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #0e0e10; }
 
@@ -98,6 +99,41 @@ ul { list-style: none; margin: 0; padding: 0; }
 .to { position: relative; width: 2.5rem; height: 2px; background: var(--steel); }
 .to::after { content: ""; position: absolute; right: 0; top: -5px; border: 6px solid transparent; border-left: 10px solid var(--steel); border-right: 0; }
 
+/* How AIP works: slide 11 of the deck, its rows and its two small boxes */
+.program { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin-top: 1.75rem; }
+.program .to { width: 1.9rem; }
+.program .box { align-self: stretch; }
+.role.agent, .agent ~ .box, .agent ~ .to { margin-top: 1.5rem; }
+.program .box p code { font: 1em var(--mono); }
+.program .box > code { display: block; margin-top: .15rem; white-space: nowrap; font: 1rem/1.4 var(--mono); color: var(--soft); }
+.program .good > code { color: var(--accent-2); }
+/* what two of the steps rest on: under their boxes, and last where everything is one column */
+.program .under { align-self: stretch; margin-top: 1rem; border: 2px dashed var(--accent-2); text-decoration: none; }
+.under p { margin: 0; color: var(--soft); }
+.under p:first-child, .under b { color: var(--ink); }
+.under p + p { margin-top: .4rem; }
+.steps { grid-column: 2; }
+.relate { grid-column: 4; }
+.relate:hover { border-style: solid; color: inherit; }
+.relate-logo { display: block; margin-bottom: .4rem; width: 8.5rem; height: auto; fill: currentColor; }
+.role { align-self: center; }
+.role h3 { margin: 0; font-size: 1.15rem; line-height: 1.25; }
+.role.agent h3 { color: var(--accent); }
+.who { width: 3.25rem; margin-bottom: .5rem; fill: none; stroke: var(--soft); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.agent .who { stroke: var(--accent); }
+.term { color: var(--accent); }
+.figure { display: block; margin-bottom: 1.5rem; overflow-x: auto; }
+.figure img { display: block; width: 100%; min-width: 46rem; height: auto; }
+
+/* Research and benchmarks */
+.studies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-top: 1.75rem; }
+.studies .box { padding: 1.5rem; line-height: 1.5; }
+.studies h3 { margin: .1rem 0 0; font-size: 1.4rem; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1.25rem; margin-top: 1.25rem; }
+.stats b { display: block; font-size: clamp(1.3rem, 1.1rem + 1.1vw, 1.9rem); line-height: 1.2; letter-spacing: -.015em; white-space: nowrap; color: var(--accent); }
+.stats p { margin-top: .2rem; color: var(--soft); line-height: 1.4; }
+.studies .stats + p { margin-top: 1.25rem; }
+
 .rows li { display: grid; grid-template-columns: 1fr 10rem 8rem; gap: 1rem; padding-block: 1rem; border-top: 1px solid var(--line); }
 .rows li:last-child { border-bottom: 1px solid var(--line); }
 .rows a { font-weight: 600; }
@@ -114,16 +150,30 @@ footer { padding-block: 2rem; color: var(--soft); font-size: 1rem; }
 footer nav { flex-wrap: wrap; gap: .25rem 1.75rem; margin-bottom: .75rem; color: var(--ink); }
 footer p { margin: 0; }
 
+/* too narrow for a row of three with their names on one line */
+@media (max-width: 69rem) {
+  .program { grid-template-columns: minmax(0, 1fr); }
+  .role { text-align: center; margin-top: 1rem; }
+  .role.agent { margin-top: 2.5rem; }
+  .role { margin-bottom: 1rem; }
+  .agent ~ .box, .agent ~ .to { margin-top: 0; }
+  .steps, .relate { grid-column: 1; }
+  .program .under { margin-top: 1rem; }
+  .program .to { justify-self: center; width: 2px; height: 2.25rem; }
+  .program .to::after { right: -5px; top: auto; bottom: 0; border: 6px solid transparent; border-top: 10px solid var(--steel); border-bottom: 0; }
+}
 @media (max-width: 46rem) {
-  section { margin-bottom: 3.75rem; }
-  .hero { grid-template-columns: 1fr; gap: 1.5rem; margin-block: .5rem 2.5rem; }
+  section { padding-block: 3rem; }
+  .hero { grid-template-columns: 1fr; gap: 1.5rem; padding-block: .5rem 3rem; }
   .compile { justify-self: start; height: 20rem; }
   .points { grid-template-columns: 1fr; }
   .flow { grid-template-columns: 1fr; }
+  .studies { grid-template-columns: minmax(0, 1fr); }
+  .studies .box { padding: 1.1rem; }
   .to { justify-self: center; width: 2px; height: 2.25rem; }
   .to::after { right: -5px; top: auto; bottom: 0; border: 6px solid transparent; border-top: 10px solid var(--steel); border-bottom: 0; }
   .top nav { gap: 1rem; }
-  nav a[href^="#why"] { display: none; }
+  nav a[href="#why"], nav a[href="#how"], nav a[href="#research"] { display: none; }
   .plates { padding-left: 0; gap: 2px; }
   .plates.right { padding-right: 0; }
   .plates b { width: 6px; height: 70px; }
@@ -137,3 +187,4 @@ footer p { margin: 0; }
   .rows a { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (max-width: 23rem) { nav a[href="#talks"] { display: none; } }
