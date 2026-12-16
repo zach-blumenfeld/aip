@@ -57,7 +57,7 @@ packages = ["src/aip"]
 # (it carries `src/aip` and the force-includes above); this keeps it out of the sdist too. The
 # slides, the figures and the README's images are for GitHub, not for a source build.
 [tool.hatch.build.targets.sdist]
-exclude = ["/console", "/docs/slides", "/docs/slides.zip", "/docs/figures", "/docs/archive", "/img"]
+exclude = ["/console", "/site", "/docs/slides", "/docs/slides.zip", "/docs/figures", "/docs/archive", "/img"]
 
 # PyPI shows README.md but resolves none of its relative paths, so the build rewrites them to this
 # release's tag on GitHub: images to the raw file, links to the page. README.md keeps relative

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIP: the Agent Instruction Protocol</title>
+<meta name="description" content="The open standard for reliable agent workflows: portable like a skill, enforced like code.">
+<link rel="canonical" href="https://aipgraph.org/">
+<link rel="icon" type="image/png" href="icon.png">
+<meta name="theme-color" content="#f4f5f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101112" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://aipgraph.org/">
+<meta property="og:title" content="AIP: the Agent Instruction Protocol">
+<meta property="og:description" content="The open standard for reliable agent workflows: portable like a skill, enforced like code.">
+<meta property="og:image" content="https://aipgraph.org/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The AIP gorilla holding a wrench, beside the words: portable like a skill, enforced like code">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="name" href="/">AIP</a>
+  <nav aria-label="Site">
+    <a href="#fits">Where it fits</a>
+    <a href="#talks">Presentations</a>
+    <a href="https://github.com/zach-blumenfeld/aip">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <div>
+      <p class="full">Agent Instruction Protocol</p>
+      <h1>Portable like a skill. <span>Enforced like code.</span></h1>
+      <p class="lede">The open standard for reliable agent workflows. Write any task once as an AIP procedure: any agent follows the steps as written, and every run is recorded by default, regardless of your harness or orchestration framework.</p>
+    </div>
+    <img class="ape" src="logo.webp" width="640" height="640" alt="The AIP logo: a muscular gorilla holding up a wrench">
+  </section>
+
+  <section class="wrap install" aria-labelledby="install">
+    <h2 id="install">Install</h2>
+    <div class="barbell">
+      <i class="plates" aria-hidden="true"><b></b><b></b><b></b></i>
+      <div class="bar">
+        <code id="cmd">curl -sSfL https://aipgraph.org/install.sh | bash</code>
+        <button type="button" data-copy="cmd" aria-label="Copy the install command" title="Copy"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path class="copy" d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25ZM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/><path class="done" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg></button>
+      </div>
+      <i class="plates right" aria-hidden="true"><b></b><b></b><b></b></i>
+    </div>
+    <div class="second">
+      <p><strong>Optional:</strong> visualize your procedures and run records in the AIP web console (needs Node 20+):</p>
+      <div class="bar small">
+        <code id="console">npx aip-console</code>
+        <button type="button" data-copy="console" aria-label="Copy the console command" title="Copy"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path class="copy" d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25ZM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/><path class="done" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg></button>
+      </div>
+    </div>
+    <p class="status" role="status"></p>
+  </section>
+
+  <section class="wrap" aria-labelledby="governance">
+    <h2 id="governance">Governance by default, not something you build</h2>
+    <div class="versus">
+      <div><h3>Today</h3><p>Audits are reverse-engineered from traces. Performance, compliance and trust are inferred after the fact.</p></div>
+      <div class="with"><h3>With AIP</h3><p>The procedure is enforced as it runs. Every step is recorded, queryable and auditable by default.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap" aria-labelledby="demo">
+    <h2 id="demo">Build, run, audit</h2>
+    <p>Ask your coding agent to write a procedure and publish it. Give any agent a task it covers. Then open the console to see every run, step by step.</p>
+    <a class="shot" href="build-run-audit.gif" title="Open full size">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="billing-support.png">
+        <img src="build-run-audit.gif" width="1280" height="948" loading="lazy" alt="An agent builds and publishes a billing support procedure, an agent runs it, and the console shows the runs">
+      </picture>
+    </a>
+  </section>
+
+  <section class="wrap" aria-labelledby="fits">
+    <h2 id="fits">Where AIP fits</h2>
+    <p>Agents need to know how you work. Today you write that know-how in skills and prompts, or code it into a harness. AIP is a third form that keeps it in one place.</p>
+    <table>
+      <thead>
+        <tr><td></td><th scope="col">Written<small>Skills and prompts</small></th><th scope="col">Coded<small>Harnesses and orchestration frameworks</small></th><th scope="col" class="us">AIP<small>Procedures</small></th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Standard and portable</th><td data-in="Written"><b>Yes:</b> any agent can use it.</td><td data-in="Coded"><b>No:</b> hard-coded into one stack.</td><td data-in="AIP" class="us"><b>Yes:</b> any agent can run it.</td></tr>
+        <tr><th scope="row">Easy to read and update</th><td data-in="Written"><b>Yes</b></td><td data-in="Coded">In most cases, less so.</td><td data-in="AIP" class="us"><b>Yes</b></td></tr>
+        <tr><th scope="row">Enforced</th><td data-in="Written"><b>No:</b> the agent decides how to follow it.</td><td data-in="Coded"><b>Yes:</b> the steps are deterministic.</td><td data-in="AIP" class="us"><b>Yes:</b> the runtime runs the steps as written.</td></tr>
+        <tr><th scope="row">Observable</th><td data-in="Written"><b>No:</b> nothing records what the agent followed.</td><td data-in="Coded">Where you add tracing.</td><td data-in="AIP" class="us"><b>Yes:</b> every run is recorded by default.</td></tr>
+      </tbody>
+    </table>
+    <p>AIP is not a harness or a framework, and it does not replace yours. The agent you have today can use AIP, through the command line, MCP or the Python SDK.</p>
+  </section>
+
+  <section class="wrap" aria-labelledby="talks">
+    <h2 id="talks">Presentations</h2>
+    <ul class="rows">
+      <li><a href="https://drive.google.com/file/d/10ClQyxpa_NdSkmjXXNwmwtOfphTLrzRt/view">Graph Programming with AIP</a><span>AWS re:Invent</span><time datetime="2026-12-03">Dec 3, 2026</time></li>
+      <li><a href="https://drive.google.com/file/d/1pQ_Gqvhn0ShhMGiq5V6g2RxQEnJt1got/view">AIP Research Deck</a><span>Slides</span><time datetime="2026-12-01">Dec 1, 2026</time></li>
+    </ul>
+  </section>
+
+  <section class="touch">
+    <div class="wrap">
+      <h2>Using AIP at your company?</h2>
+      <p>Get in touch: <a href="mailto:hello@aipgraph.org">hello@aipgraph.org</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <nav aria-label="Links">
+    <a href="https://github.com/zach-blumenfeld/aip">GitHub</a>
+    <a href="https://github.com/zach-blumenfeld/aip#reference">Docs</a>
+    <a href="https://github.com/zach-blumenfeld/aip/discussions">Discussions</a>
+    <a href="https://pypi.org/project/agent-instruction-protocol/">PyPI</a>
+    <a href="https://www.npmjs.com/package/aip-console">npm</a>
+  </nav>
+  <p>AIP is open source under the <a href="https://github.com/zach-blumenfeld/aip/blob/main/LICENSE">Apache License 2.0</a>.</p>
+</footer>
+
+<script>
+const status = document.querySelector(".status");
+for (const button of document.querySelectorAll("[data-copy]")) {
+  button.addEventListener("click", async () => {
+    const code = document.getElementById(button.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.classList.add("copied");
+      status.textContent = "Copied to the clipboard";
+    } catch {
+      getSelection().selectAllChildren(code);
+      status.textContent = "Selected: press Ctrl+C or Cmd+C to copy";
+    }
+    setTimeout(() => { button.classList.remove("copied"); status.textContent = ""; }, 2500);
+  });
+}
+</script>
+</body>
+</html>

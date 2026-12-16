@@ -1,0 +1,75 @@
+name: Deploy aipgraph.org
+
+# The project site: `site/build.py` puts the page, the repository's `install.sh` and the demo in
+# one folder, and GitHub Pages serves it at https://aipgraph.org. Started two ways: by release.yml
+# and console-release.yml as their last job, and by hand from the Actions tab for a change to the
+# page between releases. A merge to `main` deploys nothing.
+#
+# No stored token: the Pages deploy uses the job's own (`pages: write`, `id-token: write`), and a
+# workflow that calls this one has to grant the same. Set up by hand once (issue #49): the
+# repository's Pages source is "GitHub Actions" with the custom domain, and the domain's DNS.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, deploy, check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://aipgraph.org
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The version install.sh installs is on PyPI
+        # `main` names the next version from the moment its release PR merges. Deploying then would
+        # serve an installer that fails, so stop and leave the live site as it is. The retries are
+        # for PyPI's cache just after a publish.
+        run: |
+          version=$(sed -n 's/^AIP_REF="${AIP_REF:-\(.*\)}"$/\1/p' install.sh)
+          if [ -z "$version" ]; then
+            echo "::error::no default AIP_REF found in install.sh"
+            exit 1
+          fi
+          for _ in $(seq 10); do
+            if curl -fsS -o /dev/null "https://pypi.org/pypi/agent-instruction-protocol/$version/json"; then
+              echo "agent-instruction-protocol $version is on PyPI"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::install.sh installs $version, which is not on PyPI. The live site is unchanged; release $version first."
+          exit 1
+
+      - name: Build the site
+        run: python3 site/build.py
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+      - uses: actions/deploy-pages@v5
+
+      - name: The live site serves this page and this install.sh
+        # The query string asks past the cache Pages keeps in front of the last deploy.
+        run: |
+          for attempt in $(seq 20); do
+            if curl -fsS "https://aipgraph.org/?run=$GITHUB_RUN_ID-$attempt" -o live.html \
+              && curl -fsS "https://aipgraph.org/install.sh?run=$GITHUB_RUN_ID-$attempt" -o live.sh \
+              && cmp live.html site/index.html && cmp live.sh install.sh; then
+              echo "https://aipgraph.org is up to date"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::deployed, but https://aipgraph.org does not serve this page or this install.sh yet. Check the domain's DNS and the repository's Pages settings."
+          exit 1
