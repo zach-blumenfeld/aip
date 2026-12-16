@@ -19,7 +19,7 @@ Write any task once as an AIP procedure: any agent follows the steps as written,
 ### Install
 
 ```bash
-curl -sSfL https://raw.githubusercontent.com/zach-blumenfeld/aip/main/install.sh | bash
+curl -sSfL https://aipgraph.org/install.sh | bash
 ```
 
 
@@ -371,7 +371,7 @@ Tool-call counts were about equal, and wall clock was lower on the AIP side in t
 
 ## Development & Contributing
 
-[`CONTRIBUTING.md`](CONTRIBUTING.md) says how to ask a question, report a bug, propose a change and send a pull request.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says how to ask a question, report a bug, propose a change and send a pull request. Trying AIP at your company? Get in touch: [zach@aipgraph.org](mailto:zach@aipgraph.org).
 
 ```bash
 uv sync --group dev        # everything, editable, with pytest

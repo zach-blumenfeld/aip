@@ -631,5 +631,5 @@ it at startup and refuses an `aip` below its minimum.
 
 <!-- cli-version -->
 ```text
-aip 0.9.0 language 0.9
+aip 0.9.1 language 0.9
 ```

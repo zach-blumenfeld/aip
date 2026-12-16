@@ -13,6 +13,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.1] — 2026-12-16
+
+Documentation and project files only: nothing changes in what `aip` does, and procedures and bundles made with 0.9.0 work as they are.
+
+### Added
+- **A project site**, [aipgraph.org](https://aipgraph.org), linked from the PyPI page.
+- **A shorter install command**: `curl -sSfL https://aipgraph.org/install.sh | bash`. The old one still works.
+- **A contribution guide and a code of conduct** (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`). Questions and ideas go to GitHub Discussions, bugs and concrete proposals to issues.
+
+### Changed
+- **The README** shows the console next to the install command, explains the parts of the repository, says how to install the editor extension, and has the loan benchmark.
+
 ### Fixed
 - **The README on PyPI.** Its images and its links to files showed as broken there. The build now points them at this release's files on GitHub.
 

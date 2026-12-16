@@ -14,12 +14,12 @@ configured. Run ids, times and paths will differ on yours; the run id is shown a
 ## Install and configure
 
 ```sh
-curl -sSfL https://raw.githubusercontent.com/zach-blumenfeld/aip/main/install.sh | bash
+curl -sSfL https://aipgraph.org/install.sh | bash
 aip --version
 ```
 
 ```
-aip 0.9.0 language 0.9
+aip 0.9.1 language 0.9
 ```
 
 The installer puts `agent-instruction-protocol` in place with uv, sets `aip config server local`,
