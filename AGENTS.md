@@ -22,7 +22,7 @@ Three things are built here:
   workflow, and nothing of it in the Python build. `console/AGENTS.md` says what differs there.
 - **The VS Code extension** (`editors/vscode/`), built as a `.vsix`.
 
-0.9.0 is the current release and `main` is the branch to work from. The YAML format of 0.8 and
+0.9.1 is the current release and `main` is the branch to work from. The YAML format of 0.8 and
 before, the separate `aip-spec` package and the old `aip-console` repository are retired: nothing
 here reads them, `docs/upgrading.md` is for people coming from them, and `docs/archive/` keeps
 their documents.
@@ -54,6 +54,8 @@ their documents.
 | `install.sh` | the one-command installer: uv, `agent-instruction-protocol` (pinned by `AIP_REF`, which moves with each release; the `[server]` extra it names is empty), `aip config server local` when no server is set, the `aip` skill, `aip skill prune` |
 | `.github/workflows/release.yml` | the release workflow, below |
 | `.github/workflows/console-release.yml` | the console's release workflow: builds from `console/`, tags `console-vX.Y.Z`, stages `aip-console` on npm for the maintainer's approval (`console/AGENTS.md`) |
+| `site/` | the page at https://aipgraph.org: plain HTML and CSS, loading nothing from other sites; `build.py` puts it, `install.sh` and the demo in `site/dist/` (not committed), and `--serve` previews it |
+| `.github/workflows/site.yml` | deploys `site/` to GitHub Pages; run by hand, and by both release workflows as their last job |
 | `.github/workflows/tests.yml` | CI: pytest and the fresh install on Linux and Windows, the examples' canonical form, the extension's build and tests, the console's build, unit tests and Playwright suite |
 
 ## Conventions
@@ -142,6 +144,10 @@ So an agent's job for a release is **prep only — never build, tag, or publish 
    heading format is **load-bearing** (awk-matched); leave a fresh empty `## [Unreleased]` above
    it.
 3. Open the release PR to `main`. The maintainer merges it and triggers the workflow.
+
+The release workflow deploys the site last. To deploy a change to the page between releases, the
+maintainer runs *Deploy aipgraph.org* by hand; it refuses while `AIP_REF` names a version that is
+not on PyPI.
 
 Never move or force-push a published tag.
 

@@ -13,7 +13,7 @@ questions, bug reports, ideas and pull requests are all welcome.
 | A bug | [An issue](https://github.com/zach-blumenfeld/aip/issues/new) |
 | A concrete proposal for a change | [An issue](https://github.com/zach-blumenfeld/aip/issues/new) |
 | A security problem | security@aipgraph.org, not a public issue ([below](#reporting-a-security-problem)) |
-| A company that wants to use AIP, or anything you would rather not post in public | hello@aipgraph.org |
+| A company that wants to use AIP, or anything you would rather not post in public | zach@aipgraph.org |
 
 ## Reporting a bug
 

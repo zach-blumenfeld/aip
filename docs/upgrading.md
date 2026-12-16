@@ -8,8 +8,8 @@ keeping: by hand in the language ([`docs/language/spec.md`](language/spec.md)), 
 `make_procedure` or `build_procedure` the old skill folder as its material.
 
 ```bash
-curl -sSfL https://raw.githubusercontent.com/zach-blumenfeld/aip/main/install.sh | bash   # or: uv tool install --force agent-instruction-protocol
-aip --version                       # aip 0.9.0 language 0.9
+curl -sSfL https://aipgraph.org/install.sh | bash   # or: uv tool install --force agent-instruction-protocol
+aip --version                       # aip 0.9.1 language 0.9
 aip skill install                   # the one `aip` skill; removes aip-compile and aip-runtime where an earlier aip put them
 ```
 
@@ -43,7 +43,7 @@ Format `0.8` (release 0.8.0, 2026-11-03) is breaking: a skill written for `0.6a1
 loads. Upgrade the install first, then each skill with one command.
 
 ```bash
-curl -sSfL https://raw.githubusercontent.com/zach-blumenfeld/aip/main/install.sh | bash   # or: uv tool install --force aip-spec agent-instruction-protocol
+curl -sSfL https://aipgraph.org/install.sh | bash   # or: uv tool install --force aip-spec agent-instruction-protocol
 aip --version                                           # aip 0.8.0 format 0.8
 aip upgrade ./billing-support                           # or: aip-spec upgrade ./billing-support
 ```
@@ -152,7 +152,7 @@ instead of `aip`; the format stays `0.6a1`, so a skill that validates today vali
 Re-run the one-line installer, which does everything below, or do it by hand:
 
 ```bash
-curl -sSfL https://raw.githubusercontent.com/zach-blumenfeld/aip/main/install.sh | bash
+curl -sSfL https://aipgraph.org/install.sh | bash
 ```
 
 ```bash

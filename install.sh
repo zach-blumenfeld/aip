@@ -5,13 +5,13 @@
 # skill (how an agent runs a procedure and writes one), installed into every agent detected on
 # this machine.
 #
-#   curl -sSfL https://raw.githubusercontent.com/zach-blumenfeld/aip/main/install.sh | bash
+#   curl -sSfL https://aipgraph.org/install.sh | bash
 #
 # Idempotent: safe to re-run; it upgrades the package and refreshes the skill.
 # `AIP_REF=<version>` installs that release.
 set -euo pipefail
 
-AIP_REF="${AIP_REF:-0.9.0}"
+AIP_REF="${AIP_REF:-0.9.1}"
 
 info() { printf '\033[36m==>\033[0m %s\n' "$*"; }
 ok()   { printf '\033[32m✓\033[0m %s\n'  "$*"; }
