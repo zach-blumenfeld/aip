@@ -3,8 +3,8 @@
     python site/build.py            writes site/dist/
     python site/build.py --serve    the same, then serves it on http://localhost:8090
 
-`install.sh` and the demo are copied from where they live, so the site never has a copy of its own
-to fall behind. `.github/workflows/site.yml` runs this and deploys the folder. Standard library only.
+`install.sh` is copied from where it lives, so the site never has a copy of its own to fall behind.
+`.github/workflows/site.yml` runs this and deploys the folder. Standard library only.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from pathlib import Path
 SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
 OUT = SITE / "dist"
-QUICKSTART = REPO / "console" / "docs" / "screenshots" / "quickstart"
 
 FILES = [
     SITE / "index.html",
@@ -29,9 +28,19 @@ FILES = [
     SITE / "icon.png",
     SITE / "card.png",    # the preview a shared link shows; card.html is its source
     REPO / "install.sh",
-    QUICKSTART / "build-run-audit.gif",
-    QUICKSTART / "billing-support.png",    # in place of the GIF for readers who ask for less motion
+    SITE / "demo.mp4",    # made from the README's GIF, see below
+    SITE / "demo-poster.webp",
 ]
+
+# The demo is the README's GIF as a video. To make both files again when the GIF changes, from the
+# repository's root:
+#
+#   GIF=console/docs/screenshots/quickstart/build-run-audit.gif
+#   ffmpeg -y -i $GIF -an -c:v libx264 -preset veryslow -tune stillimage -crf 16 -g 750 -refs 4 \
+#     -vf "fps=25,scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p" \
+#     -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart site/demo.mp4
+#   ffmpeg -i $GIF -vf "select='gte(t,95)'" -frames:v 1 -c:v png -f image2pipe - |
+#     cwebp -q 80 -m 6 -o site/demo-poster.webp -- -
 
 
 def build() -> None:

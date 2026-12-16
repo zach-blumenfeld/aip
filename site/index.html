@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIP: the Agent Instruction Protocol</title>
-<meta name="description" content="The open standard for reliable agent workflows: portable like a skill, enforced like code.">
+<meta name="description" content="The open standard for dependable, governed agent workflows.">
 <link rel="canonical" href="https://aipgraph.org/">
 <link rel="icon" type="image/png" href="icon.png">
 <meta name="theme-color" content="#f4f5f6" media="(prefers-color-scheme: light)">
@@ -12,18 +12,18 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://aipgraph.org/">
 <meta property="og:title" content="AIP: the Agent Instruction Protocol">
-<meta property="og:description" content="The open standard for reliable agent workflows: portable like a skill, enforced like code.">
+<meta property="og:description" content="The open standard for dependable, governed agent workflows.">
 <meta property="og:image" content="https://aipgraph.org/card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The AIP gorilla holding a wrench, beside the words: portable like a skill, enforced like code">
+<meta property="og:image:alt" content="The AIP gorilla holding a wrench, beside the words: portable like a skill, enforced like code, auditable by default">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="wrap top">
-  <a class="name" href="/">AIP</a>
+  <a class="name" href="/"><img src="logo.webp" width="640" height="640" alt="">AIP</a>
   <nav aria-label="Site">
     <a href="#fits">Where it fits</a>
     <a href="#talks">Presentations</a>
@@ -34,11 +34,27 @@
 <main>
   <section class="wrap hero">
     <div>
-      <p class="full">Agent Instruction Protocol</p>
-      <h1>Portable like a skill. <span>Enforced like code.</span></h1>
-      <p class="lede">The open standard for reliable agent workflows. Write any task once as an AIP procedure: any agent follows the steps as written, and every run is recorded by default, regardless of your harness or orchestration framework.</p>
+      <h1>Agent Instruction Protocol</h1>
+      <p class="lede">The open standard for dependable, governed agent workflows.</p>
+      <p class="pitch">AIP compiles agent instructions into a graph so it follows a procedure you can inspect, audit and repeat - portable to any agent like a skill, but enforceable like code in the harness.</p>
     </div>
-    <img class="ape" src="logo.webp" width="640" height="640" alt="The AIP logo: a muscular gorilla holding up a wrench">
+    <svg class="compile" viewBox="58 42 641 1016" role="img" aria-label="A procedure is compiled into a graph, and the agent follows one path through it">
+      <rect class="card" x="64" y="48" width="629" height="302" rx="24"/>
+      <path class="main" d="M164 103H386" style="stroke-width:14"/><path class="quiet" d="M409 103H517" style="stroke-width:14"/><circle class="main" cx="119" cy="103" r="20"/>
+      <path class="main" d="M220 156H462" style="stroke-width:14"/><path class="quiet" d="M484 156H576" style="stroke-width:14"/><circle class="main" cx="175" cy="156" r="20"/>
+      <path class="second" d="M220 209H376" style="stroke-width:14"/><path class="quiet" d="M398 209H595" style="stroke-width:14"/><circle class="second" cx="175" cy="209" r="20"/>
+      <path class="main" d="M220 262H423" style="stroke-width:14"/><path class="quiet" d="M445 262H531" style="stroke-width:14"/><circle class="main" cx="175" cy="262" r="20"/>
+      <path class="main" d="M220 314H342" style="stroke-width:14"/><path class="quiet" d="M364 314H548" style="stroke-width:14"/><circle class="main" cx="175" cy="314" r="20"/>
+      <path class="main" d="M378 378V402M378 504V518" style="stroke-width:8"/><path class="head" d="M359 400H398L378 425ZM359 517H398L378 544Z"/>
+      <rect class="card main" x="281" y="428" width="195" height="72" rx="36"/><path class="main" d="M331 470L378 451L426 470Z"/><circle class="main" cx="331" cy="470" r="11"/><circle class="main" cx="378" cy="451" r="11"/><circle class="main" cx="426" cy="470" r="11"/>
+      <path class="quiet" d="M188 652L341 615M341 615L605 652M341 615L481 710M605 652L481 710M283 754L481 710M605 652L576 805M481 710L576 805M283 754L246 944M415 871L576 805M576 805L540 973M415 871L378 1032M246 944L378 1032M378 1032L540 973" style="stroke-width:4"/><path class="main" d="M188 652L283 754L415 871L540 973" style="stroke-width:9"/>
+      <circle class="main" cx="188" cy="652" r="18"/><circle class="quiet" cx="341" cy="615" r="18"/><circle class="quiet" cx="605" cy="652" r="18"/><circle class="second" cx="481" cy="710" r="18"/><circle class="main" cx="283" cy="754" r="18"/><circle class="quiet" cx="576" cy="805" r="18"/><circle class="main" cx="415" cy="871" r="18"/><circle class="quiet" cx="246" cy="944" r="18"/><circle class="main" cx="540" cy="973" r="18"/><circle class="quiet" cx="378" cy="1032" r="18"/>
+    </svg>
+    <div class="points">
+      <div><h2>Portable like a skill.</h2><p>Any agent can run it through CLI, MCP, or Python SDK.</p></div>
+      <div><h2>Enforced like code.</h2><p>The runtime executes the steps as written.</p></div>
+      <div><h2>Auditable by default.</h2><p>Every run is recorded step by step, typed and queryable.</p></div>
+    </div>
   </section>
 
   <section class="wrap install" aria-labelledby="install">
@@ -46,38 +62,27 @@
     <div class="barbell">
       <i class="plates" aria-hidden="true"><b></b><b></b><b></b></i>
       <div class="bar">
+        <span class="prompt" aria-hidden="true">$</span>
         <code id="cmd">curl -sSfL https://aipgraph.org/install.sh | bash</code>
         <button type="button" data-copy="cmd" aria-label="Copy the install command" title="Copy"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path class="copy" d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25ZM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/><path class="done" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg></button>
       </div>
       <i class="plates right" aria-hidden="true"><b></b><b></b><b></b></i>
     </div>
-    <div class="second">
-      <p><strong>Optional:</strong> visualize your procedures and run records in the AIP web console (needs Node 20+):</p>
-      <div class="bar small">
-        <code id="console">npx aip-console</code>
-        <button type="button" data-copy="console" aria-label="Copy the console command" title="Copy"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path class="copy" d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25ZM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/><path class="done" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg></button>
-      </div>
+    <div class="bar small">
+      <p class="comment"># Optional: visualize procedures and runs (needs Node 20+)</p>
+      <span class="prompt" aria-hidden="true">$</span>
+      <code id="console">npx aip-console</code>
+      <button type="button" data-copy="console" aria-label="Copy the console command" title="Copy"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path class="copy" d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25ZM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/><path class="done" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg></button>
     </div>
     <p class="status" role="status"></p>
   </section>
 
-  <section class="wrap" aria-labelledby="governance">
-    <h2 id="governance">Governance by default, not something you build</h2>
-    <div class="versus">
-      <div><h3>Today</h3><p>Audits are reverse-engineered from traces. Performance, compliance and trust are inferred after the fact.</p></div>
-      <div class="with"><h3>With AIP</h3><p>The procedure is enforced as it runs. Every step is recorded, queryable and auditable by default.</p></div>
-    </div>
-  </section>
-
   <section class="wrap" aria-labelledby="demo">
     <h2 id="demo">Build, run, audit</h2>
-    <p>Ask your coding agent to write a procedure and publish it. Give any agent a task it covers. Then open the console to see every run, step by step.</p>
-    <a class="shot" href="build-run-audit.gif" title="Open full size">
-      <picture>
-        <source media="(prefers-reduced-motion: reduce)" srcset="billing-support.png">
-        <img src="build-run-audit.gif" width="1280" height="948" loading="lazy" alt="An agent builds and publishes a billing support procedure, an agent runs it, and the console shows the runs">
-      </picture>
-    </a>
+    <p>A billing support example, from start to finish.</p>
+    <video class="shot" src="demo.mp4" poster="demo-poster.webp" width="1280" height="948" muted loop playsinline controls preload="none" aria-label="Demo, no sound: an agent builds and publishes a billing support procedure, an agent runs it, and the console shows the runs">
+      <a href="demo.mp4">Watch the demo (MP4)</a>
+    </video>
   </section>
 
   <section class="wrap" aria-labelledby="fits">
@@ -107,8 +112,11 @@
 
   <section class="touch">
     <div class="wrap">
-      <h2>Using AIP at your company?</h2>
-      <p>Get in touch: <a href="mailto:hello@aipgraph.org">hello@aipgraph.org</a></p>
+      <img src="logo.webp" width="640" height="640" loading="lazy" alt="The AIP mascot: a muscular gorilla holding up a wrench">
+      <div>
+        <h2>Using AIP at your company?</h2>
+        <p>Get in touch: <a href="mailto:hello@aipgraph.org">hello@aipgraph.org</a></p>
+      </div>
     </div>
   </section>
 </main>
@@ -140,6 +148,19 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     setTimeout(() => { button.classList.remove("copied"); status.textContent = ""; }, 2500);
   });
 }
+
+// The demo plays while it is on screen, unless the visitor paused it or asks for less motion.
+const demo = document.querySelector("video.shot");
+const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let onScreen = false, pausedByVisitor = false;
+demo.addEventListener("play", () => { pausedByVisitor = false; });
+demo.addEventListener("pause", () => { pausedByVisitor = onScreen; });
+new IntersectionObserver(([entry]) => {
+  onScreen = entry.isIntersecting;
+  if (!onScreen) demo.pause();
+  else if (lessMotion.matches) demo.preload = "metadata";    // so a click anywhere on it plays it
+  else if (!pausedByVisitor) demo.play().catch(() => {});
+}, { threshold: .25 }).observe(demo);
 </script>
 </body>
 </html>

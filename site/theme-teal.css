@@ -8,6 +8,7 @@
   --panel:        #e2f1f2;  /* boxes that matter: commands, With AIP, the AIP column */
   --steel:        #8fb4ba;  /* the bar, and the borders of those boxes */
   --accent:       #0d6f79;  /* the main color: headline, links */
+  --accent-2:     #7a56c2;  /* the second color: the third point, and in the graphic */
   --plate-main:   #0d7f8a;  /* the big plate */
   --plate:        #3c5d66;  /* the two small plates */
   --edge-aip:     #0d7f8a;  /* a box's left edge: AIP */
@@ -26,6 +27,7 @@
     --panel:        #12303a;
     --steel:        #4b8089;
     --accent:       #8fe3e8;
+    --accent-2:     #ccb4ff;
     --plate-main:   #8fe3e8;
     --plate:        #3c6670;
     --edge-aip:     #8fe3e8;
