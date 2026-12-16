@@ -1,0 +1,42 @@
+/* Blue. Blue, with red and yellow.
+   Every color of the site is here, light then dark; style.css says which theme is on. */
+:root {
+  --floor:        #f4f5f7;  /* page background */
+  --floor-2:      #e8ecf1;  /* behind every other section */
+  --ink:          #14171c;  /* text */
+  --soft:         #55606d;  /* quiet text */
+  --line:         #cfd7e1;  /* thin rules and plain borders */
+  --panel:        #e7effa;  /* boxes that matter: commands, With AIP, the AIP column */
+  --steel:        #8eabd0;  /* the bar, and the borders of those boxes */
+  --accent:       #1f56a3;  /* the main color: headline, links */
+  --accent-2:     #8a6408;  /* the second color: the third point, and in the graphic */
+  --plate-main:   #1f56a3;  /* the big plate */
+  --plate:        #445a78;  /* the two small plates */
+  --edge-aip:     #1f56a3;  /* a box's left edge: AIP */
+  --edge-problem: #b5272c;  /* a box's left edge: the problem */
+  --edge-extra:   #d19a0e;  /* a box's left edge: optional */
+  --band:         #142a4a;  /* the contact band */
+  --band-ink:     #f4f5f7;  /* text on it */
+  --band-link:    #9cc2f2;  /* a link on it, under the pointer */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --floor:        #111316;
+    --floor-2:      #181b20;
+    --ink:          #f3f4f6;
+    --soft:         #a7b1bd;
+    --line:         #30363e;
+    --panel:        #142a4a;
+    --steel:        #4a72a8;
+    --accent:       #86b4f0;
+    --accent-2:     #e3b341;
+    --plate-main:   #86b4f0;
+    --plate:        #41597a;
+    --edge-aip:     #86b4f0;
+    --edge-problem: #d9484c;
+    --edge-extra:   #dba61c;
+    --band:         #142a4a;
+    --band-ink:     #f4f5f7;
+    --band-link:    #9cc2f2;
+  }
+}

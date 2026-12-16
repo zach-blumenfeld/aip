@@ -1,7 +1,7 @@
 # AGENTS.md (console)
 
-The repository's `AGENTS.md`, one level up, is the one to read first: the privacy rule, the plan
-issue, the conventions and the release rules all hold here. This file says only what differs for
+The repository's `AGENTS.md`, one level up, is the one to read first: the tracking
+issues, the conventions and the release rules all hold here. This file says only what differs for
 `console/`.
 
 ## What this folder is

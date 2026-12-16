@@ -8,6 +8,22 @@ buffer's text, so an unsaved edit is checked against the folder's scripts and as
 and publishes every error, warning and info at the compiler's own line and column. A status-bar
 item shows the compiler's version (`aip 0.9.0`), or "aip not found" with the install hint.
 
+## Install
+
+The extension is not in a marketplace yet, so build it from a checkout. You need Node 20 or later,
+and the `aip` command installed for the diagnostics, the preview and the commands.
+
+```bash
+git clone https://github.com/zach-blumenfeld/aip.git
+cd aip/editors/vscode
+npm install
+npm run package                              # writes aip-lang.vsix
+code --install-extension aip-lang.vsix       # Cursor: cursor --install-extension aip-lang.vsix
+```
+
+Without the `code` command, open the Extensions view, choose **Install from VSIX...** in its `...`
+menu and pick the file. Then open a `procedure.aip`.
+
 ## The graph preview
 
 **AIP: Open the graph preview to the side** (the button in the editor's title bar, or
@@ -58,23 +74,13 @@ includes the step graph from `../../console/src` and React from this folder's
 `node_modules` (`one-react.mjs` sees that there is one copy); `console/` needs no `npm install`
 for it.
 
-## VS Code, Cursor, Windsurf
+## Working on the extension
 
-Package and install the `.vsix`:
-
-```
-npm run package
-code --install-extension aip-lang.vsix           # Cursor: cursor --install-extension
-```
-
-Or, while working on the extension, build and symlink this folder into the editor's extensions
-directory, then reload the window:
+Build it, symlink this folder into the editor's extensions directory, then reload the window:
 
 ```
 ln -s "$(pwd)" ~/.vscode/extensions/aip-lang      # Cursor: ~/.cursor/extensions
 ```
-
-It is not on the marketplace yet.
 
 ## The file icon
 

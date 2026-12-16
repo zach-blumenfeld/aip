@@ -172,3 +172,14 @@ jobs:
           body_path: release-notes.md
           files: dist/*
           fail_on_unmatched_files: true
+
+  site:
+    name: Deploy aipgraph.org
+    # Last, so a failed deploy undoes nothing: rerun this job alone, or run site.yml by hand.
+    if: inputs.target == 'pypi'
+    needs: [build, publish, github-release]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/site.yml

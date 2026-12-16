@@ -1,0 +1,204 @@
+/* aipgraph.org. System fonts only.
+
+   THE COLOR THEME: leave one of these two lines on. The colors themselves are in the theme's file. */
+@import "theme-teal.css";
+/* @import "theme-blue.css"; */
+
+:root {
+  color-scheme: light dark;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--floor); color: var(--ink); font: 1.125rem/1.6 var(--body); }
+.wrap { width: min(100% - 2.5rem, 66rem); margin-inline: auto; }
+section { padding-block: 4rem; }
+/* every other section on a slightly different floor, edge to edge: where one ends, without a line */
+.tint { background: var(--floor-2); box-shadow: 0 0 0 100vmax var(--floor-2); clip-path: inset(0 -100vmax); }
+p { max-width: 42rem; margin: 0 0 1.25rem; }
+a { color: inherit; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: .2em; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+h1, h2, h3, .name { font-weight: 750; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; }
+h3 { font-size: 1.25rem; margin: 0 0 .4rem; }
+h2 { font-size: clamp(1.6rem, 3vw, 1.9rem); margin: 0 0 1rem; scroll-margin-top: 3rem; }
+/* a section's title and the lines around its content sit in the middle */
+.wrap > h2, .wrap > h2 ~ p { text-align: center; margin-inline: auto; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.25rem; }
+.name { display: flex; align-items: center; gap: .6rem; font-size: 1.4rem; text-decoration: none; }
+.name img { width: 2.75rem; height: auto; }
+nav { display: flex; gap: 1.5rem; font-size: 1rem; }
+nav a { text-decoration: none; padding-block: .4rem; }
+
+.hero { display: grid; grid-template-columns: 1.35fr 1fr; align-items: center; gap: 2.5rem 3rem; padding-block: 1.5rem 4rem; }
+.lede { margin: .5rem 0 0; font-size: 1.4rem; line-height: 1.35; max-width: none; color: var(--soft); text-wrap: balance; }
+@media (min-width: 70rem) { .lede { white-space: nowrap; } }
+h1 { font-size: clamp(2.1rem, 4.2vw, 2.75rem); margin: 0; }
+.pitch { margin: 1.25rem 0 0; font-size: 1.2rem; line-height: 1.5; }
+.points { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem 2.5rem; }
+.points h2 { margin: 0 0 .35rem; font-size: 1.6rem; }
+.points div:nth-child(2) h2 { color: var(--accent); }
+.points div:nth-child(3) h2 { color: var(--accent-2); }
+.points p { margin: 0; }
+/* instructions, compiled, into a graph: slide 1 of the re:Invent deck, in the theme's colors */
+.compile { justify-self: center; width: auto; max-width: 100%; height: 25rem; }
+.compile * { fill: none; stroke: var(--steel); stroke-width: 5; stroke-linecap: round; }
+.compile circle { fill: var(--floor); }
+.compile .card { fill: var(--panel); }
+.compile .main { stroke: var(--accent); }
+.compile .second { stroke: var(--accent-2); }
+.compile .head { fill: var(--accent); stroke: none; }
+
+/* The install command is the bar; the plates are either side of it. */
+.barbell { display: flex; align-items: center; margin-block: 1.5rem 2rem; }
+.bar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; background: var(--panel); border: 3px solid var(--steel); padding: .7rem .7rem .7rem 1.25rem; }
+.bar code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 1.05rem/1.8 var(--mono); }
+.barbell code, .barbell .prompt { font-size: clamp(.85rem, 1.9vw, 1.4rem); }
+.plates { display: flex; align-items: center; gap: 4px; padding-left: 1.1rem; background: linear-gradient(var(--steel), var(--steel)) center / 100% 14px no-repeat; }
+.plates.right { flex-direction: row-reverse; padding: 0 1.1rem 0 0; }
+.plates b { width: 15px; height: 62px; border-radius: 4px; background: var(--plate); }
+.plates b:nth-child(2) { height: 92px; width: 18px; }
+.plates b:nth-child(3) { height: 124px; width: 22px; background: var(--plate-main); }
+button { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--soft); cursor: pointer; }
+button:hover { background: var(--floor); color: var(--ink); }
+button svg { fill: currentColor; }
+button .done, .copied .copy { display: none; }
+.copied .done { display: inline; }
+.prompt { color: var(--soft); font: 1.05rem/1.8 var(--mono); user-select: none; }
+.bar .prompt + code { margin-left: -.35rem; }
+.bar.small { flex-wrap: wrap; gap: 0 1rem; width: 41.5rem; max-width: 100%; margin-inline: auto; border-width: 1px; padding: .7rem .5rem .4rem 1.1rem; border-left: 6px solid var(--edge-extra); border-radius: 6px; }
+.comment { flex: 1 0 100%; margin: 0; max-width: none; color: var(--soft); font: clamp(.95rem, 1.5vw, 1.1rem)/1.5 var(--mono); }
+.bar.small code, .bar.small .prompt { font-size: clamp(1.05rem, 1.7vw, 1.25rem); }
+.status { min-height: 1.6em; margin: .5rem 0 0; color: var(--soft); font-size: 1rem; text-align: center; max-width: none; }
+
+.shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #0e0e10; }
+
+
+ul { list-style: none; margin: 0; padding: 0; }
+
+/* Why AIP?: slides 6 to 8 of the re:Invent deck, the problem above the answer */
+.wrap > h3 { text-align: center; margin: 2.5rem 0 1rem; }
+.flow { display: grid; grid-template-columns: 1.3fr auto .75fr auto 1.2fr; align-items: center; margin-bottom: 2rem; }
+.pair { display: grid; gap: 1rem; }
+.box { padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 6px; line-height: 1.4; }
+.box small { display: block; font-size: 1rem; color: var(--soft); }
+.box strong { display: block; font-size: 1.15rem; font-weight: 700; text-wrap: balance; }
+.box p { margin: .5rem 0 0; }
+.box.bad { border: 2px dashed var(--edge-problem); }
+.box.good { background: var(--panel); border-color: var(--steel); border-left: 6px solid var(--edge-aip); }
+.box.bad small { color: var(--edge-problem); }
+.box.good small { color: var(--accent); }
+.pro, .con { margin-top: .5rem; }
+.con { margin-top: .25rem; }
+.pro li, .con li { position: relative; padding: .12rem 0 .12rem 1.5rem; }
+.pro li::before, .con li::before { position: absolute; left: 0; font-weight: 700; }
+.pro li::before { content: "\2713" / "Pro:"; color: var(--accent); }
+.con li::before { content: "\2715" / "Con:"; color: var(--edge-problem); }
+.to { position: relative; width: 2.5rem; height: 2px; background: var(--steel); }
+.to::after { content: ""; position: absolute; right: 0; top: -5px; border: 6px solid transparent; border-left: 10px solid var(--steel); border-right: 0; }
+
+/* How AIP works: slide 11 of the deck, its rows and its two small boxes */
+.program { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin-top: 1.75rem; }
+.program .to { width: 1.9rem; }
+.program .box { align-self: stretch; }
+.role.agent, .agent ~ .box, .agent ~ .to { margin-top: 1.5rem; }
+.program .box p code { font: 1em var(--mono); }
+.program .box > code { display: block; margin-top: .15rem; white-space: nowrap; font: 1rem/1.4 var(--mono); color: var(--soft); }
+.program .good > code { color: var(--accent-2); }
+/* what two of the steps rest on: under their boxes, and last where everything is one column */
+.program .under { align-self: stretch; margin-top: 1rem; border: 2px dashed var(--accent-2); text-decoration: none; }
+.under p { margin: 0; color: var(--soft); }
+.under p:first-child, .under b { color: var(--ink); }
+.under p + p { margin-top: .4rem; }
+.steps { grid-column: 2; }
+.relate { grid-column: 4; }
+.relate:hover { border-style: solid; color: inherit; }
+.relate-logo { display: block; margin-bottom: .4rem; width: 8.5rem; height: auto; fill: currentColor; }
+.role { align-self: center; }
+.role h3 { margin: 0; font-size: 1.15rem; line-height: 1.25; }
+.role.agent h3 { color: var(--accent); }
+.who { width: 3.25rem; margin-bottom: .5rem; fill: none; stroke: var(--soft); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.agent .who { stroke: var(--accent); }
+.term { color: var(--accent); }
+.figure { display: block; margin-bottom: 1.5rem; overflow-x: auto; }
+.figure img { display: block; width: 100%; min-width: 46rem; height: auto; }
+
+/* Research and benchmarks */
+.studies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-top: 1.75rem; }
+.studies .box { padding: 1.5rem; line-height: 1.5; }
+.studies h3 { margin: .1rem 0 0; font-size: 1.4rem; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1.25rem; margin-top: 1.25rem; }
+.stats b { display: block; font-size: clamp(1.3rem, 1.1rem + 1.1vw, 1.9rem); line-height: 1.2; letter-spacing: -.015em; white-space: nowrap; color: var(--accent); }
+.stats p { margin-top: .2rem; color: var(--soft); line-height: 1.4; }
+.studies .stats + p { margin-top: 1.25rem; }
+
+.rows li { display: grid; grid-template-columns: 1fr 10rem 8rem; gap: 1rem; padding-block: 1rem; border-top: 1px solid var(--line); }
+.rows li:last-child { border-bottom: 1px solid var(--line); }
+.rows a { font-weight: 600; }
+.rows span, .rows time { color: var(--soft); }
+.rows time { text-align: right; font-variant-numeric: tabular-nums; }
+
+.touch { margin: 0; padding-block: 3.5rem; background: var(--band); color: var(--band-ink); }
+.touch .wrap { display: flex; align-items: center; gap: 2rem; }
+.touch img { flex: none; width: clamp(5.5rem, 14vw, 9rem); height: auto; }
+.touch p { margin: 0; font-size: 1.2rem; }
+.touch a { font-weight: 600; }
+.touch a:hover { color: var(--band-link); }
+footer { padding-block: 2rem; color: var(--soft); font-size: 1rem; }
+footer nav { flex-wrap: wrap; gap: .25rem 1.75rem; margin-bottom: .75rem; color: var(--ink); }
+footer p { margin: 0; }
+
+/* too narrow for a row of three with their names on one line */
+@media (max-width: 69rem) {
+  .program { grid-template-columns: minmax(0, 1fr); }
+  .role { text-align: center; margin-top: 1rem; }
+  .role.agent { margin-top: 2.5rem; }
+  .role { margin-bottom: 1rem; }
+  .agent ~ .box, .agent ~ .to { margin-top: 0; }
+  .steps, .relate { grid-column: 1; }
+  .program .under { margin-top: 1rem; }
+  .program .to { justify-self: center; width: 2px; height: 2.25rem; }
+  .program .to::after { right: -5px; top: auto; bottom: 0; border: 6px solid transparent; border-top: 10px solid var(--steel); border-bottom: 0; }
+}
+@media (max-width: 46rem) {
+  section { padding-block: 3rem; }
+  .hero { grid-template-columns: 1fr; gap: 1.5rem; padding-block: .5rem 3rem; }
+  .compile { justify-self: start; height: 20rem; }
+  .points { grid-template-columns: 1fr; }
+  .flow { grid-template-columns: 1fr; }
+  .studies { grid-template-columns: minmax(0, 1fr); }
+  .studies .box { padding: 1.1rem; }
+  .to { justify-self: center; width: 2px; height: 2.25rem; }
+  .to::after { right: -5px; top: auto; bottom: 0; border: 6px solid transparent; border-top: 10px solid var(--steel); border-bottom: 0; }
+  .top nav { gap: 1rem; }
+  .plates { padding-left: 0; gap: 2px; }
+  .plates.right { padding-right: 0; }
+  .plates b { width: 6px; height: 70px; }
+  .plates b:nth-child(2) { width: 7px; height: 100px; }
+  .plates b:nth-child(3) { width: 9px; height: 130px; }
+  .barbell .bar { gap: .25rem; padding: .5rem .4rem .5rem .8rem; }
+  .barbell code { font-size: .95rem; line-height: 1.5; white-space: normal; overflow-wrap: break-word; }
+  .barbell .prompt { align-self: start; font-size: .95rem; line-height: 1.5; }
+  .barbell .prompt + code { margin-left: .2rem; }
+  .rows li { grid-template-columns: 1fr auto; gap: .2rem 1rem; }
+  .rows a { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* the long menu where every name fits on one line; below that, Contact and a button that opens the list */
+nav a { white-space: nowrap; }
+.menu { display: none; position: relative; }
+.menu summary { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; cursor: pointer; list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu svg { width: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.menu div { position: absolute; z-index: 2; top: 100%; right: 0; display: grid; min-width: 12rem; padding: .4rem 0; background: var(--floor); border: 1px solid var(--line); border-radius: .4rem; box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .2); }
+.menu div a { padding: .65rem 1.1rem; }
+@media (max-width: 52rem) {
+  .top nav { align-items: center; }
+  .top nav > a:not([href="#contact"]) { display: none; }
+  .menu { display: block; }
+}
+/* the smallest phones: text small enough that the install address stays whole */
+@media (max-width: 23.4rem) { .barbell code, .barbell .prompt { font-size: clamp(.68rem, 3.75vw, .85rem); } }
+@media (max-width: 22rem) { .barbell .bar { padding-inline: .45rem 0; } .barbell button { width: 2.3rem; } }

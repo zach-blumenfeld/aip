@@ -22,6 +22,15 @@ Write any task once as an AIP procedure: any agent follows the steps as written,
 curl -sSfL https://raw.githubusercontent.com/zach-blumenfeld/aip/main/install.sh | bash
 ```
 
+
+**Optional:** visualize your procedures and run records in the AIP web console (needs Node 20+):
+
+```bash
+npx aip-console
+```
+
+Then open http://localhost:4280.
+
 ### Video
 
 <img src="console/docs/screenshots/quickstart/build-run-audit.gif" alt="Build, run, audit: an agent builds and publishes a procedure, an agent runs it, and the console shows the runs">
@@ -94,10 +103,10 @@ def resume(run_id: str, answers: dict) -> dict:
 </td></tr>
 </table>
 
-**3. Audit.** Open the console to see every run, from every client, step by step:
+**3. Audit.** Open the console to see every run, from every client, step by step. Run the command below if you didn't at install time:
 
 ```bash
-npx aip-console --server http://127.0.0.1:8247
+npx aip-console
 ```
 
 <img src="console/docs/screenshots/quickstart/console.gif" alt="The AIP console: the billing_support procedure as a graph, the traffic of nine runs made from the command line, the Python SDK and MCP, and two of those runs step by step">
@@ -231,14 +240,20 @@ Every step, answer and pause is recorded against the exact bundle that ran.
 
 ## Project Structure
 
-Everything is in this repository:
+This repository contains three distinct parts: two packages, each versioned on their own, and the code editor extensions.
 
-| package | where | what it holds | install |
-|---|---|---|---|
-| `agent-instruction-protocol` (PyPI) | `src/aip/` | the `aip` command and the Python SDK: the language's compiler (`aip compile`, `fmt`, `export`), the runtime, `aip agent`, `aip mcp`, `aip server` with its two backends, the `aip` skill ([`skills/aip/`](skills/aip/)) and the example programs ([`examples/language/`](examples/language/)) | `uv tool install agent-instruction-protocol` |
-| `aip-console` (npm) | [`console/`](console/) | the web console: the catalog, each procedure as a step graph with its source, the Studio, the run console, history and audit, over a running `aip server` | `npx aip-console --server URL` |
+- **The Python package**, [`src/aip/`](src/aip/), on PyPI as `agent-instruction-protocol`. This is AIP itself: the `aip` command, the Python SDK, the language's compiler, the runtime, the MCP server and `aip server`.
+- **The console**, [`console/`](console/), on npm as `aip-console`. This is the web interface over a running `aip server`: the catalog, each procedure as a step graph, the Studio, and the history and audit of runs. Run it with `npx aip-console --server URL`.
+- **Code editor extensions**, [`editors/`](editors/). Today there is one, for VS Code ([`editors/vscode/`](editors/vscode/)), which also works in Cursor and Windsurf: it colours `procedure.aip`, shows the compiler's errors as you type and previews the graph. It is not in a marketplace yet, so it is [built and installed from this repository](editors/vscode/README.md#install).
 
-The VS Code extension for `procedure.aip` is [`editors/vscode/`](editors/vscode/).
+Other folders include:
+
+- [`docs/`](docs/): the guides, the design documents and the language's specification.
+- [`examples/`](examples/): example procedures, and a small client for `aip mcp`.
+- [`skills/`](skills/): the `aip` skill, which teaches an agent to find, run and write procedures.
+- [`tests/`](tests/): the Python package's tests.
+- [`scripts/`](scripts/): the check that a fresh install works, run by CI.
+- [`img/`](img/): images for this README.
 
 ## Install and Deploy
 
@@ -356,6 +371,8 @@ Tool-call counts were about equal, and wall clock was lower on the AIP side in t
 
 ## Development & Contributing
 
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says how to ask a question, report a bug, propose a change and send a pull request.
+
 ```bash
 uv sync --group dev        # everything, editable, with pytest
 uv run pytest -q           # every test; the Neo4j half of the server's suite skips unless NEO4J_URI is set
@@ -366,7 +383,7 @@ The compiler, the runtime, the server and the client are one package (`src/aip/`
 
 ### Versioning and releases
 
-The package has one version; the language has its own (`LANGUAGE_VERSION`, `0.9`), which moves only when the language changes. `aip --version` prints both. The rules are in the [roadmap](https://github.com/zach-blumenfeld/aip/issues/20) and in [`AGENTS.md`](AGENTS.md).
+The package has one version; the language has its own (`LANGUAGE_VERSION`, `0.9`), which moves only when the language changes. `aip --version` prints both. The rules are in [`AGENTS.md`](AGENTS.md#versioning).
 
 ### Changelog
 

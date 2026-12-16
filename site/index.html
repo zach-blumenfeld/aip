@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIP: the Agent Instruction Protocol</title>
+<meta name="description" content="The open standard for dependable, governed agent workflows.">
+<link rel="canonical" href="https://aipgraph.org/">
+<link rel="icon" type="image/png" href="icon.png">
+<meta name="theme-color" content="#f4f5f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101112" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://aipgraph.org/">
+<meta property="og:title" content="AIP: the Agent Instruction Protocol">
+<meta property="og:description" content="The open standard for dependable, governed agent workflows.">
+<meta property="og:image" content="https://aipgraph.org/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The AIP gorilla holding a wrench, beside the words: portable like a skill, enforced like code, auditable by default">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="name" href="/"><img src="logo.webp" width="640" height="640" alt="">AIP</a>
+  <nav aria-label="Site">
+    <a href="#demo">Demo</a>
+    <a href="#why">Why AIP?</a>
+    <a href="#how">How it works</a>
+    <a href="#research">Research</a>
+    <a href="#talks">Presentations</a>
+    <a href="#contact">Contact</a>
+    <a href="https://github.com/zach-blumenfeld/aip">GitHub</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></summary>
+      <div>
+        <a href="#demo">Demo</a>
+        <a href="#why">Why AIP?</a>
+        <a href="#how">How it works</a>
+        <a href="#research">Research</a>
+        <a href="#talks">Presentations</a>
+        <a href="#contact">Contact</a>
+        <a href="https://github.com/zach-blumenfeld/aip">GitHub</a>
+      </div>
+    </details>
+  </nav>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <div>
+      <h1>Agent Instruction Protocol</h1>
+      <p class="lede">The open standard for dependable, governed agent workflows.</p>
+      <p class="pitch">AIP compiles agent instructions into a graph so it follows a procedure you can inspect, audit and repeat - portable to any agent like a skill, but enforceable like code in the harness.</p>
+    </div>
+    <svg class="compile" viewBox="58 42 641 1016" role="img" aria-label="A procedure is compiled into a graph, and the agent follows one path through it">
+      <rect class="card" x="64" y="48" width="629" height="302" rx="24"/>
+      <path class="main" d="M164 103H386" style="stroke-width:14"/><path class="quiet" d="M409 103H517" style="stroke-width:14"/><circle class="main" cx="119" cy="103" r="20"/>
+      <path class="main" d="M220 156H462" style="stroke-width:14"/><path class="quiet" d="M484 156H576" style="stroke-width:14"/><circle class="main" cx="175" cy="156" r="20"/>
+      <path class="second" d="M220 209H376" style="stroke-width:14"/><path class="quiet" d="M398 209H595" style="stroke-width:14"/><circle class="second" cx="175" cy="209" r="20"/>
+      <path class="main" d="M220 262H423" style="stroke-width:14"/><path class="quiet" d="M445 262H531" style="stroke-width:14"/><circle class="main" cx="175" cy="262" r="20"/>
+      <path class="main" d="M220 314H342" style="stroke-width:14"/><path class="quiet" d="M364 314H548" style="stroke-width:14"/><circle class="main" cx="175" cy="314" r="20"/>
+      <path class="main" d="M378 378V402M378 504V518" style="stroke-width:8"/><path class="head" d="M359 400H398L378 425ZM359 517H398L378 544Z"/>
+      <rect class="card main" x="281" y="428" width="195" height="72" rx="36"/><path class="main" d="M331 470L378 451L426 470Z"/><circle class="main" cx="331" cy="470" r="11"/><circle class="main" cx="378" cy="451" r="11"/><circle class="main" cx="426" cy="470" r="11"/>
+      <path class="quiet" d="M188 652L341 615M341 615L605 652M341 615L481 710M605 652L481 710M283 754L481 710M605 652L576 805M481 710L576 805M283 754L246 944M415 871L576 805M576 805L540 973M415 871L378 1032M246 944L378 1032M378 1032L540 973" style="stroke-width:4"/><path class="main" d="M188 652L283 754L415 871L540 973" style="stroke-width:9"/>
+      <circle class="main" cx="188" cy="652" r="18"/><circle class="quiet" cx="341" cy="615" r="18"/><circle class="quiet" cx="605" cy="652" r="18"/><circle class="second" cx="481" cy="710" r="18"/><circle class="main" cx="283" cy="754" r="18"/><circle class="quiet" cx="576" cy="805" r="18"/><circle class="main" cx="415" cy="871" r="18"/><circle class="quiet" cx="246" cy="944" r="18"/><circle class="main" cx="540" cy="973" r="18"/><circle class="quiet" cx="378" cy="1032" r="18"/>
+    </svg>
+    <div class="points">
+      <div><h2>Portable like a skill.</h2><p>Any agent can run it through CLI, MCP, or Python SDK.</p></div>
+      <div><h2>Enforced like code.</h2><p>The runtime executes the steps as written.</p></div>
+      <div><h2>Auditable by default.</h2><p>Every run is recorded step by step, typed and queryable.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap install tint" aria-labelledby="install">
+    <h2 id="install">Install</h2>
+    <div class="barbell">
+      <i class="plates" aria-hidden="true"><b></b><b></b><b></b></i>
+      <div class="bar">
+        <span class="prompt" aria-hidden="true">$</span>
+        <code id="cmd">curl -sSfL https://aipgraph.org/<wbr>install.sh | bash</code>
+        <button type="button" data-copy="cmd" aria-label="Copy the install command" title="Copy"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path class="copy" d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25ZM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/><path class="done" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg></button>
+      </div>
+      <i class="plates right" aria-hidden="true"><b></b><b></b><b></b></i>
+    </div>
+    <div class="bar small">
+      <p class="comment"># Optional: visualize procedures and runs (needs Node 20+)</p>
+      <span class="prompt" aria-hidden="true">$</span>
+      <code id="console">npx aip-console</code>
+      <button type="button" data-copy="console" aria-label="Copy the console command" title="Copy"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path class="copy" d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25ZM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/><path class="done" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg></button>
+    </div>
+    <p class="status" role="status"></p>
+  </section>
+
+  <section class="wrap" aria-labelledby="demo">
+    <h2 id="demo">Demo: build, run, audit</h2>
+    <p>A billing support example, from start to finish.</p>
+    <video class="shot" src="demo.mp4" poster="demo-poster.webp" width="1280" height="948" muted loop playsinline controls preload="none" aria-label="Demo, no sound: an agent builds and publishes a billing support procedure, an agent runs it, and the console shows the runs">
+      <a href="demo.mp4">Watch the demo (MP4)</a>
+    </video>
+  </section>
+
+  <section class="wrap tint" aria-labelledby="why">
+    <h2 id="why">Why AIP?</h2>
+    <p>Agents need to know how you work, but there is no standard, enforceable way to tell them. So they miss rules, get things wrong, and leave you unable to prove what they did.</p>
+
+    <h3>Today: write it, code it, or both</h3>
+    <div class="flow">
+      <div class="pair">
+        <div class="box"><small>Write it</small><strong>Prompts and skills</strong>
+          <ul class="pro"><li>Standard and portable: any agent can use them</li><li>Easy to read and update</li></ul>
+          <ul class="con"><li>Not enforced: the agent decides how to follow them</li></ul>
+        </div>
+        <div class="box"><small>Code it</small><strong>Harness and orchestration</strong>
+          <ul class="pro"><li>Enforced: the steps are deterministic</li></ul>
+          <ul class="con"><li>Not portable: locked into one stack</li><li>Bespoke, and hard to read, maintain and update</li></ul>
+        </div>
+      </div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box"><small>Your agent</small><strong>Two partial copies of procedural knowledge</strong></div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box bad"><small>What you get</small><strong>Unreliable, and hard to trust</strong>
+        <ul class="con"><li>Missed rules and wrong answers</li><li>People reviewing and redoing the work</li><li>High cost and latency</li><li>Compliance you can’t prove, only piece together from traces</li></ul>
+      </div>
+    </div>
+
+    <h3>With AIP: one procedure for any agent</h3>
+    <div class="flow">
+      <div class="box good"><small>AIP procedure</small><strong>Readable like a skill, compiled like code</strong>
+        <ul class="pro"><li>Standard and portable: any agent can run it</li><li>Easy to read and update</li><li>Enforced: the steps run as written</li></ul>
+      </div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box"><small>Any agent</small><strong>Claude Code, Codex, ADK, LangGraph and more</strong></div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box good"><small>What you get</small><strong>Dependable, and ready to audit</strong>
+        <ul class="pro"><li>Every rule checked, every time</li><li>Smaller, cheaper models can do the job</li><li>Every run recorded: one query shows what the agent did and why</li></ul>
+      </div>
+    </div>
+
+    <p>AIP is not a harness or a framework, and it does not replace yours. It works with the agent you have today.</p>
+  </section>
+
+  <section class="wrap" aria-labelledby="how">
+    <h2 id="how">How AIP works</h2>
+    <p>Programming, rethought for agents: write → compile → run. But unlike for a processor, not every step is a deterministic instruction, and some need judgment. We call this <strong class="term">Graph Programming</strong>.</p>
+    <div class="program">
+      <div class="role"><svg class="who" viewBox="0 0 62 54" aria-hidden="true"><rect x="13" y="9" width="36" height="36" rx="5"/><rect x="23" y="19" width="16" height="16" rx="2"/><path d="M22 9V2M31 9V2M40 9V2M22 52v-7M31 52v-7M40 52v-7M13 18H6M13 27H6M13 36H6M56 18h-7M56 27h-7M56 36h-7"/></svg><h3>A processor runs a program</h3></div>
+      <div class="box"><small>1. Write</small><code>Code</code><p>A person writes the logic in a readable language.</p></div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box"><small>2. Compile</small><code>Machine code</code><p>A compiler checks it and translates it into exact instructions.</p></div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box"><small>3. Run</small><code>A pointer</code><p>Runs one instruction, moves to the next, stops safely if something fails.</p></div>
+      <div class="role agent"><svg class="who" viewBox="0 0 62 54" aria-hidden="true"><rect x="10" y="17" width="42" height="33" rx="9"/><path d="M31 17V9M22 42h18M2 28v10M60 28v10"/><circle cx="31" cy="6" r="3.5"/><circle cx="23" cy="31" r="1.5"/><circle cx="39" cy="31" r="1.5"/></svg><h3>An agent runs a procedure</h3></div>
+      <div class="box good"><small>1. Write</small><code>Procedure</code><p>A person or an agent writes it in the <a href="https://github.com/zach-blumenfeld/aip/blob/main/docs/language/spec.md">AIP language</a>.</p></div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box good"><small>2. Compile</small><code>Graph</code><p>Checked, then compiled into a map of steps with control and data flows.</p></div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box good"><small>3. Run</small><code>A cursor over the graph</code><p>Runs exact steps, pauses for the model’s judgment, records every step.</p></div>
+      <div class="box under steps"><p>Steps: <b>Execute</b>, <b>Task_Agent</b>, <b>Route</b>, <b>Loop</b></p><p><b>Decide</b> (optional): a System One model, <a href="https://typesafe.ai">TypeSafe AI</a> Jev</p></div>
+      <a class="box under relate" href="https://relatedb.ai"><svg class="relate-logo" viewBox="0 0 1349.4 284.3" role="img" aria-label="Relate"><path d="M441.531 280.458V85.3074H480.222V125.319C483.493 115.756 488.023 107.767 493.81 101.35C499.724 94.807 506.581 89.9 514.382 86.6286C522.183 83.2314 530.425 81.5328 539.106 81.5328C541.749 81.5328 544.265 81.7215 546.656 82.099C549.046 82.3506 550.934 82.8539 552.318 83.6088V122.488C550.682 121.733 548.543 121.23 545.901 120.978C543.384 120.726 541.182 120.538 539.295 120.412C530.739 119.783 522.938 120.223 515.892 121.733C508.846 123.243 502.744 125.759 497.585 129.282C492.552 132.805 488.652 137.398 485.884 143.06C483.241 148.722 481.92 155.39 481.92 163.066V280.458H441.531Z"/><path d="M656.546 284.232C638.05 284.232 621.756 280.269 607.664 272.342C593.572 264.29 582.562 252.84 574.635 237.993C566.834 223.146 562.934 205.468 562.934 184.959C562.934 164.701 566.52 146.835 573.692 131.358C580.864 115.756 591.244 103.552 604.833 94.7441C618.422 85.9366 634.778 81.5328 653.903 81.5328C672.651 81.5328 688.505 85.5591 701.464 93.6117C714.424 101.664 724.238 112.988 730.907 127.584C737.575 142.053 740.909 159.165 740.909 178.919V192.319H603.512C603.386 204.021 605.273 214.527 609.174 223.838C613.074 233.023 618.862 240.32 626.537 245.731C634.338 251.015 644.026 253.658 655.602 253.658C667.303 253.658 677.369 251.015 685.799 245.731C694.355 240.446 699.954 232.582 702.597 222.139H739.966C737.701 235.476 732.354 246.8 723.923 256.111C715.493 265.422 705.365 272.468 693.537 277.249C681.71 281.905 669.38 284.232 656.546 284.232ZM603.512 166.085H702.408C702.408 155.894 700.646 146.646 697.123 138.342C693.6 129.911 688.19 123.306 680.892 118.525C673.72 113.617 664.661 111.164 653.715 111.164C642.516 111.164 633.206 113.869 625.782 119.279C618.359 124.69 612.76 131.61 608.985 140.04C605.336 148.47 603.512 157.152 603.512 166.085Z"/><path d="M822.758 283.1C811.182 283.1 801.871 281.59 794.825 278.57C787.905 275.551 782.62 271.524 778.972 266.491C775.323 261.333 772.869 255.545 771.611 249.128C770.479 242.585 769.912 235.854 769.912 228.933V0H809.735V224.781C809.735 233.841 811.497 240.761 815.02 245.542C818.669 250.323 824.205 253.028 831.628 253.658L841.82 254.035V279.703C838.674 280.709 835.403 281.527 832.006 282.156C828.734 282.785 825.652 283.1 822.758 283.1Z"/><path d="M923.612 284.232C911.03 284.232 899.832 281.968 890.018 277.438C880.329 272.908 872.717 266.366 867.181 257.81C861.645 249.254 858.877 238.936 858.877 226.857C858.877 205.216 866.489 189.048 881.713 178.353C897.064 167.658 921.599 161.996 955.319 161.367L987.404 160.423V146.268C987.404 135.07 984.07 126.263 977.401 119.846C970.733 113.429 960.415 110.283 946.449 110.409C936.131 110.409 926.883 112.8 918.705 117.581C910.527 122.362 905.179 130.226 902.663 141.173H867.747C868.502 128.213 872.214 117.329 878.882 108.522C885.677 99.5883 894.988 92.8568 906.815 88.3272C918.642 83.7976 932.483 81.5328 948.336 81.5328C966.203 81.5328 980.861 83.9863 992.311 88.8934C1003.76 93.6746 1012.25 100.721 1017.79 110.032C1023.45 119.342 1026.28 130.666 1026.28 144.004V280.458H991.934L988.914 244.598C981.616 259.571 972.368 269.952 961.17 275.739C949.972 281.401 937.453 284.232 923.612 284.232ZM936.257 256.111C942.423 256.111 948.525 255.042 954.564 252.903C960.604 250.638 966.077 247.618 970.984 243.843C975.891 239.943 979.792 235.602 982.686 230.821C985.705 226.04 987.278 221.133 987.404 216.1V183.826L960.981 184.392C947.518 184.518 936.069 185.902 926.632 188.545C917.321 191.187 910.149 195.276 905.116 200.812C900.209 206.348 897.756 213.709 897.756 222.894C897.756 233.337 901.342 241.516 908.513 247.429C915.811 253.217 925.059 256.111 936.257 256.111Z"/><path d="M1128.25 281.779C1113.78 281.779 1102.58 279.829 1094.65 275.928C1086.73 272.028 1081.19 266.429 1078.05 259.131C1074.9 251.707 1073.33 242.774 1073.33 232.331V114.372H1041.62V85.3074H1074.65L1084.46 27.9325H1113.91V85.1187H1157.69V114.372H1113.91L1114.09 230.821C1114.09 237.238 1114.72 241.956 1115.98 244.976C1117.37 247.87 1119.63 249.757 1122.78 250.638C1126.05 251.393 1130.45 251.77 1135.99 251.77H1158.64V278.004C1156.24 279.011 1152.53 279.891 1147.5 280.646C1142.59 281.401 1136.18 281.779 1128.25 281.779Z"/><path d="M1265.02 284.232C1246.52 284.232 1230.23 280.269 1216.14 272.342C1202.04 264.29 1191.04 252.84 1183.11 237.993C1175.31 223.146 1171.41 205.468 1171.41 184.959C1171.41 164.701 1174.99 146.835 1182.16 131.358C1189.34 115.756 1199.72 103.552 1213.31 94.7441C1226.89 85.9366 1243.25 81.5328 1262.38 81.5328C1281.12 81.5328 1296.98 85.5591 1309.94 93.6117C1322.9 101.664 1332.71 112.988 1339.38 127.584C1346.05 142.053 1349.38 159.165 1349.38 178.919V192.319H1211.98C1211.86 204.021 1213.75 214.527 1217.65 223.838C1221.55 233.023 1227.34 240.32 1235.01 245.731C1242.81 251.015 1252.5 253.658 1264.08 253.658C1275.78 253.658 1285.84 251.015 1294.27 245.731C1302.83 240.446 1308.43 232.582 1311.07 222.139H1348.44C1346.17 235.476 1340.83 246.8 1332.4 256.111C1323.97 265.422 1313.84 272.468 1302.01 277.249C1290.18 281.905 1277.85 284.232 1265.02 284.232ZM1211.98 166.085H1310.88C1310.88 155.894 1309.12 146.646 1305.6 138.342C1302.07 129.911 1296.66 123.306 1289.37 118.525C1282.19 113.617 1273.13 111.164 1262.19 111.164C1250.99 111.164 1241.68 113.869 1234.26 119.279C1226.83 124.69 1221.23 131.61 1217.46 140.04C1213.81 148.47 1211.98 157.152 1211.98 166.085Z"/><path d="M171.04 18.4577C258.16 18.4577 328.796 89.2444 328.796 176.55V274.1C328.796 279.721 324.239 284.277 318.618 284.277H225.271C219.65 284.277 215.093 279.721 215.093 274.1V176.55C215.093 152.212 195.326 132.403 171.04 132.403V18.4577Z"/><path d="M157.757 18.4577C70.6362 18.4577 0 89.2444 0 176.55L0 274.1C0 279.721 4.55677 284.277 10.1778 284.277H103.525C109.146 284.277 113.703 279.721 113.703 274.1V176.55C113.703 152.212 133.47 132.403 157.757 132.403V18.4577Z"/></svg><p>Neo4j Labs’ embedded graph engine holds the compiled graph in a <code>.rl</code> file.</p></a>
+    </div>
+
+    <h3>The whole picture</h3>
+    <a class="figure" href="architecture-dark.webp" title="Open full size">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="architecture-dark.webp">
+        <img src="architecture-light.webp" width="2748" height="1500" loading="lazy" alt="AIP end to end: Write (editors, coding agents, built-in procedures, the console), Compile (a folder becomes one .rl file), Run (any agent through the CLI, MCP or the SDK), Store (files, a local or a remote server) and Audit (named queries, an export, the console)">
+      </picture>
+    </a>
+    <p>For more, see the <a href="https://github.com/zach-blumenfeld/aip#how-it-works">README on GitHub</a> and the <a href="https://drive.google.com/file/d/1q6aI6XcX_ehbyY_4PA7D25IZFzQ7T8vy/view">re:Invent deck</a>.</p>
+  </section>
+
+  <section class="wrap tint" aria-labelledby="research">
+    <h2 id="research">Research and benchmarks</h2>
+    <div class="studies">
+      <article class="box">
+        <small>AIP today</small>
+        <h3><a href="https://github.com/zach-blumenfeld/graph-memory-system-one-demo/tree/main/loan-bench-aip-demo">Loan benchmark</a></h3>
+        <p>A small-business loan assessment under a written policy, with and without AIP.</p>
+        <div class="stats">
+          <div><b>100%</b><strong>correct decisions</strong><p>150 of 150, against 94% without AIP.</p></div>
+          <div><b>100%</b><strong>policy compliance, fully recorded</strong><p>Every required rule check logged. Without AIP, 8 to 15% of runs left one out.</p></div>
+          <div><b>78%</b><strong>lower inference cost</strong><p>Against the larger model (Claude Sonnet) it takes to match it without AIP.</p></div>
+          <div><b>25%</b><strong>fewer reasoning tokens</strong><p>And 25% faster, on the same model (Claude Haiku) at maximum reasoning effort.</p></div>
+        </div>
+      </article>
+      <article class="box">
+        <small>The earlier AIP, when it was a spec</small>
+        <h3><a href="https://vldb.org/2026/Workshops/VLDB-Workshops-2026/Agents+Graphs/AgentGraph26-4.pdf">VLDB 2026 workshop paper</a></h3>
+        <p><cite>AIP: A Graph Representation for Learning and Governing Agent Skills</cite>, Zach Blumenfeld and Jim Webber.</p>
+        <div class="stats">
+          <div><b>53% → 67%</b><strong>pass rate</strong><p>Claude Sonnet on 27 SkillsBench tasks, with each skill as written and then as AIP.</p></div>
+          <div><b>0.60 → 0.71</b><strong>mean reward</strong><p>Across the same tasks (p = 0.011).</p></div>
+        </div>
+        <p>A written skill becomes a graph of steps with explicit control and data flow, so it can be validated, versioned and learned. That first version extended Agent Skills with YAML. Today’s AIP is a language with a compiler and a runtime.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap" aria-labelledby="talks">
+    <h2 id="talks">Presentations</h2>
+    <ul class="rows">
+      <li><a href="https://drive.google.com/file/d/1q6aI6XcX_ehbyY_4PA7D25IZFzQ7T8vy/view">Graph Programming with AIP</a><span>AWS re:Invent</span><time datetime="2026-12-03">Dec 3, 2026</time></li>
+      <li><a href="https://drive.google.com/file/d/1pQ_Gqvhn0ShhMGiq5V6g2RxQEnJt1got/view">AIP Research Deck</a><span>Slides</span><time datetime="2026-12-01">Dec 1, 2026</time></li>
+    </ul>
+  </section>
+
+  <section class="touch">
+    <div class="wrap">
+      <img src="logo.webp" width="640" height="640" loading="lazy" alt="The AIP mascot: a muscular gorilla holding up a wrench">
+      <div>
+        <h2 id="contact">Trying AIP at your company?</h2>
+        <p>I want to work with teams putting AIP to the test on real workflows.</p>
+        <p>Get in touch: <a href="mailto:zach@aipgraph.org">zach@aipgraph.org</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <nav aria-label="Links">
+    <a href="https://github.com/zach-blumenfeld/aip">GitHub</a>
+    <a href="https://github.com/zach-blumenfeld/aip#reference">Docs</a>
+    <a href="https://github.com/zach-blumenfeld/aip/discussions">Discussions</a>
+    <a href="https://pypi.org/project/agent-instruction-protocol/">PyPI</a>
+    <a href="https://www.npmjs.com/package/aip-console">npm</a>
+  </nav>
+  <p>AIP is open source under the <a href="https://github.com/zach-blumenfeld/aip/blob/main/LICENSE">Apache License 2.0</a>.</p>
+</footer>
+
+<script>
+const status = document.querySelector(".status");
+for (const button of document.querySelectorAll("[data-copy]")) {
+  button.addEventListener("click", async () => {
+    const code = document.getElementById(button.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.classList.add("copied");
+      status.textContent = "Copied to the clipboard";
+    } catch {
+      getSelection().selectAllChildren(code);
+      status.textContent = "Selected: press Ctrl+C or Cmd+C to copy";
+    }
+    setTimeout(() => { button.classList.remove("copied"); status.textContent = ""; }, 2500);
+  });
+}
+
+// The small-screen menu opens without this; here it also closes after a choice, a tap elsewhere or Escape.
+const menu = document.querySelector(".menu");
+document.addEventListener("click", (event) => {
+  if (!menu.contains(event.target) || event.target.closest("a")) menu.open = false;
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); }
+});
+
+// The demo plays while it is on screen, unless the visitor paused it or asks for less motion.
+const demo = document.querySelector("video.shot");
+const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let onScreen = false, pausedByVisitor = false;
+demo.addEventListener("play", () => { pausedByVisitor = false; });
+demo.addEventListener("pause", () => { pausedByVisitor = onScreen; });
+new IntersectionObserver(([entry]) => {
+  onScreen = entry.isIntersecting;
+  if (!onScreen) demo.pause();
+  else if (lessMotion.matches) demo.preload = "metadata";    // so a click anywhere on it plays it
+  else if (!pausedByVisitor) demo.play().catch(() => {});
+}, { threshold: .25 }).observe(demo);
+</script>
+</body>
+</html>

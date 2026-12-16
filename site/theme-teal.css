@@ -1,0 +1,42 @@
+/* Teal. The colors of the re:Invent 2026 deck: teal, with coral and purple.
+   Every color of the site is here, light then dark; style.css says which theme is on. */
+:root {
+  --floor:        #f4f5f6;  /* page background */
+  --floor-2:      #e9edef;  /* behind every other section */
+  --ink:          #101112;  /* text */
+  --soft:         #525d65;  /* quiet text */
+  --line:         #d0d8dc;  /* thin rules and plain borders */
+  --panel:        #e2f1f2;  /* boxes that matter: commands, With AIP, the AIP column */
+  --steel:        #8fb4ba;  /* the bar, and the borders of those boxes */
+  --accent:       #0d6f79;  /* the main color: headline, links */
+  --accent-2:     #7a56c2;  /* the second color: the third point, and in the graphic */
+  --plate-main:   #0d7f8a;  /* the big plate */
+  --plate:        #3c5d66;  /* the two small plates */
+  --edge-aip:     #0d7f8a;  /* a box's left edge: AIP */
+  --edge-problem: #d0644c;  /* a box's left edge: the problem */
+  --edge-extra:   #7a56c2;  /* a box's left edge: optional */
+  --band:         #12303a;  /* the contact band */
+  --band-ink:     #f4f5f6;  /* text on it */
+  --band-link:    #8fe3e8;  /* a link on it, under the pointer */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --floor:        #101112;
+    --floor-2:      #181b1d;
+    --ink:          #f4f5f6;
+    --soft:         #a9b1b5;
+    --line:         #313336;
+    --panel:        #12303a;
+    --steel:        #4b8089;
+    --accent:       #8fe3e8;
+    --accent-2:     #ccb4ff;
+    --plate-main:   #8fe3e8;
+    --plate:        #3c6670;
+    --edge-aip:     #8fe3e8;
+    --edge-problem: #ffaa97;
+    --edge-extra:   #ccb4ff;
+    --band:         #12303a;
+    --band-ink:     #f4f5f6;
+    --band-link:    #8fe3e8;
+  }
+}
