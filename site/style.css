@@ -74,16 +74,30 @@ button .done, .copied .copy { display: none; }
 
 .shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #0e0e10; }
 
-table { width: 100%; border-collapse: collapse; margin-block: 1.75rem; }
-th, td { text-align: left; vertical-align: top; padding: .9rem 1rem; border-bottom: 1px solid var(--line); }
-thead th { font-size: 1.25rem; font-weight: 750; line-height: 1.2; border-bottom: 3px solid var(--ink); vertical-align: bottom; }
-thead td { border-bottom: 3px solid var(--ink); }
-thead small { display: block; margin-top: .35rem; font: 400 1rem/1.35 var(--body); color: var(--soft); }
-tbody th { width: 20%; padding-left: 0; }
-.us { background: var(--panel); }
-thead .us { border-bottom-color: var(--accent); color: var(--accent); }
 
 ul { list-style: none; margin: 0; padding: 0; }
+
+/* Why AIP?: slides 6 to 8 of the re:Invent deck, the problem above the answer */
+.wrap > h3 { text-align: center; margin: 2.5rem 0 1rem; }
+.flow { display: grid; grid-template-columns: 1.3fr auto .75fr auto 1.2fr; align-items: center; margin-bottom: 2rem; }
+.pair { display: grid; gap: 1rem; }
+.box { padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 6px; line-height: 1.4; }
+.box small { display: block; font-size: 1rem; color: var(--soft); }
+.box strong { display: block; font-size: 1.15rem; font-weight: 700; text-wrap: balance; }
+.box p { margin: .5rem 0 0; }
+.box.bad { border: 2px dashed var(--edge-problem); }
+.box.good { background: var(--panel); border-color: var(--steel); border-left: 6px solid var(--edge-aip); }
+.box.bad small { color: var(--edge-problem); }
+.box.good small { color: var(--accent); }
+.pro, .con { margin-top: .5rem; }
+.con { margin-top: .25rem; }
+.pro li, .con li { position: relative; padding: .12rem 0 .12rem 1.5rem; }
+.pro li::before, .con li::before { position: absolute; left: 0; font-weight: 700; }
+.pro li::before { content: "\2713" / "Pro:"; color: var(--accent); }
+.con li::before { content: "\2715" / "Con:"; color: var(--edge-problem); }
+.to { position: relative; width: 2.5rem; height: 2px; background: var(--steel); }
+.to::after { content: ""; position: absolute; right: 0; top: -5px; border: 6px solid transparent; border-left: 10px solid var(--steel); border-right: 0; }
+
 .rows li { display: grid; grid-template-columns: 1fr 10rem 8rem; gap: 1rem; padding-block: 1rem; border-top: 1px solid var(--line); }
 .rows li:last-child { border-bottom: 1px solid var(--line); }
 .rows a { font-weight: 600; }
@@ -105,8 +119,11 @@ footer p { margin: 0; }
   .hero { grid-template-columns: 1fr; gap: 1.5rem; margin-block: .5rem 2.5rem; }
   .compile { justify-self: start; height: 20rem; }
   .points { grid-template-columns: 1fr; }
+  .flow { grid-template-columns: 1fr; }
+  .to { justify-self: center; width: 2px; height: 2.25rem; }
+  .to::after { right: -5px; top: auto; bottom: 0; border: 6px solid transparent; border-top: 10px solid var(--steel); border-bottom: 0; }
   .top nav { gap: 1rem; }
-  nav a[href^="#fits"] { display: none; }
+  nav a[href^="#why"] { display: none; }
   .plates { padding-left: 0; gap: 2px; }
   .plates.right { padding-right: 0; }
   .plates b { width: 6px; height: 70px; }
@@ -116,15 +133,6 @@ footer p { margin: 0; }
   .barbell code { font-size: .95rem; line-height: 1.5; white-space: normal; overflow-wrap: break-word; }
   .barbell .prompt { align-self: start; font-size: .95rem; line-height: 1.5; }
   .barbell .prompt + code { margin-left: .2rem; }
-  /* Each row of the table becomes a block, its cells named by their column. */
-  table, tbody, tr, tbody th, tbody td { display: block; width: auto; }
-  thead { display: none; }
-  tbody tr { padding-block: 1rem; border-top: 1px solid var(--line); }
-  tbody th { padding: 0 0 .4rem; border: 0; font-size: 1.15rem; }
-  tbody td { display: grid; grid-template-columns: 5.5rem 1fr; padding: .4rem .6rem; border: 0; }
-  tbody td::before { content: attr(data-in); color: var(--soft); }
-  tbody td b { display: contents; }
-  tbody td.us::before { color: var(--accent); font-weight: 700; }
   .rows li { grid-template-columns: 1fr auto; gap: .2rem 1rem; }
   .rows a { grid-column: 1 / -1; }
 }

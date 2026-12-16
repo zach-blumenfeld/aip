@@ -25,7 +25,7 @@
 <header class="wrap top">
   <a class="name" href="/"><img src="logo.webp" width="640" height="640" alt="">AIP</a>
   <nav aria-label="Site">
-    <a href="#fits">Where it fits</a>
+    <a href="#why">Why AIP?</a>
     <a href="#talks">Presentations</a>
     <a href="https://github.com/zach-blumenfeld/aip">GitHub</a>
   </nav>
@@ -85,21 +85,45 @@
     </video>
   </section>
 
-  <section class="wrap" aria-labelledby="fits">
-    <h2 id="fits">Where AIP fits</h2>
-    <p>Agents need to know how you work. Today you write that know-how in skills and prompts, or code it into a harness. AIP is a third form that keeps it in one place.</p>
-    <table>
-      <thead>
-        <tr><td></td><th scope="col">Written<small>Skills and prompts</small></th><th scope="col">Coded<small>Harnesses and orchestration frameworks</small></th><th scope="col" class="us">AIP<small>Procedures</small></th></tr>
-      </thead>
-      <tbody>
-        <tr><th scope="row">Standard and portable</th><td data-in="Written"><b>Yes:</b> any agent can use it.</td><td data-in="Coded"><b>No:</b> hard-coded into one stack.</td><td data-in="AIP" class="us"><b>Yes:</b> any agent can run it.</td></tr>
-        <tr><th scope="row">Easy to read and update</th><td data-in="Written"><b>Yes</b></td><td data-in="Coded">In most cases, less so.</td><td data-in="AIP" class="us"><b>Yes</b></td></tr>
-        <tr><th scope="row">Enforced</th><td data-in="Written"><b>No:</b> the agent decides how to follow it.</td><td data-in="Coded"><b>Yes:</b> the steps are deterministic.</td><td data-in="AIP" class="us"><b>Yes:</b> the runtime runs the steps as written.</td></tr>
-        <tr><th scope="row">Observable</th><td data-in="Written"><b>No:</b> nothing records what the agent followed.</td><td data-in="Coded">Where you add tracing.</td><td data-in="AIP" class="us"><b>Yes:</b> every run is recorded by default.</td></tr>
-      </tbody>
-    </table>
-    <p>AIP is not a harness or a framework, and it does not replace yours. The agent you have today can use AIP, through the command line, MCP or the Python SDK.</p>
+  <section class="wrap" aria-labelledby="why">
+    <h2 id="why">Why AIP?</h2>
+    <p>Agents need to know how you work, but there is no standard, enforceable way to tell them. So they miss rules, get things wrong, and leave you unable to prove what they did.</p>
+
+    <h3>Today: write it, code it, or both</h3>
+    <div class="flow">
+      <div class="pair">
+        <div class="box"><small>Write it</small><strong>Prompts and skills</strong>
+          <ul class="pro"><li>Standard and portable: any agent can use them</li><li>Easy to read and update</li></ul>
+          <ul class="con"><li>Not enforced: the agent decides how to follow them</li></ul>
+        </div>
+        <div class="box"><small>Code it</small><strong>Harness and orchestration</strong>
+          <ul class="pro"><li>Enforced: the steps are deterministic</li></ul>
+          <ul class="con"><li>Not portable: locked into one stack</li><li>Bespoke, and hard to read, maintain and update</li></ul>
+        </div>
+      </div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box"><small>Your agent</small><strong>Two partial copies of procedural knowledge</strong></div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box bad"><small>What you get</small><strong>Unreliable, and hard to trust</strong>
+        <ul class="con"><li>Missed rules and wrong answers</li><li>People reviewing and redoing the work</li><li>High cost and latency</li><li>Compliance you can’t prove, only piece together from traces</li></ul>
+      </div>
+    </div>
+
+    <h3>With AIP: one procedure for any agent</h3>
+    <div class="flow">
+      <div class="box good"><small>AIP procedure</small><strong>Readable like a skill, compiled like code</strong>
+        <ul class="pro"><li>Standard and portable: any agent can run it</li><li>Easy to read and update</li><li>Enforced: the steps run as written</li></ul>
+      </div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box"><small>Any agent</small><strong>Claude Code, Codex, ADK, LangGraph and more</strong></div>
+      <i class="to" aria-hidden="true"></i>
+      <div class="box good"><small>What you get</small><strong>Dependable, and ready to audit</strong>
+        <ul class="pro"><li>Every rule checked, every time</li><li>Smaller, cheaper models can do the job</li><li>Every run recorded: one query shows what the agent did and why</li></ul>
+      </div>
+    </div>
+
+    <p>In our <a href="https://github.com/zach-blumenfeld/aip#research-and-evidence-so-far">loan benchmark</a>, a small model with AIP got every decision right, at 1/4 the inference cost of the larger model it takes without AIP.</p>
+    <p>AIP is not a harness or a framework, and it does not replace yours. It works with the agent you have today.</p>
   </section>
 
   <section class="wrap" aria-labelledby="talks">
