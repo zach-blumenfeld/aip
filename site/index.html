@@ -30,7 +30,20 @@
     <a href="#how">How it works</a>
     <a href="#research">Research</a>
     <a href="#talks">Presentations</a>
+    <a href="#contact">Contact</a>
     <a href="https://github.com/zach-blumenfeld/aip">GitHub</a>
+    <details class="menu">
+      <summary aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></summary>
+      <div>
+        <a href="#demo">Demo</a>
+        <a href="#why">Why AIP?</a>
+        <a href="#how">How it works</a>
+        <a href="#research">Research</a>
+        <a href="#talks">Presentations</a>
+        <a href="#contact">Contact</a>
+        <a href="https://github.com/zach-blumenfeld/aip">GitHub</a>
+      </div>
+    </details>
   </nav>
 </header>
 
@@ -155,7 +168,7 @@
         <img src="architecture-light.webp" width="2748" height="1500" loading="lazy" alt="AIP end to end: Write (editors, coding agents, built-in procedures, the console), Compile (a folder becomes one .rl file), Run (any agent through the CLI, MCP or the SDK), Store (files, a local or a remote server) and Audit (named queries, an export, the console)">
       </picture>
     </a>
-    <p>For more, see the <a href="https://github.com/zach-blumenfeld/aip#how-it-works">README on GitHub</a> and the <a href="https://drive.google.com/file/d/10ClQyxpa_NdSkmjXXNwmwtOfphTLrzRt/view">re:Invent deck</a>.</p>
+    <p>For more, see the <a href="https://github.com/zach-blumenfeld/aip#how-it-works">README on GitHub</a> and the <a href="https://drive.google.com/file/d/1q6aI6XcX_ehbyY_4PA7D25IZFzQ7T8vy/view">re:Invent deck</a>.</p>
   </section>
 
   <section class="wrap tint" aria-labelledby="research">
@@ -188,7 +201,7 @@
   <section class="wrap" aria-labelledby="talks">
     <h2 id="talks">Presentations</h2>
     <ul class="rows">
-      <li><a href="https://drive.google.com/file/d/10ClQyxpa_NdSkmjXXNwmwtOfphTLrzRt/view">Graph Programming with AIP</a><span>AWS re:Invent</span><time datetime="2026-12-03">Dec 3, 2026</time></li>
+      <li><a href="https://drive.google.com/file/d/1q6aI6XcX_ehbyY_4PA7D25IZFzQ7T8vy/view">Graph Programming with AIP</a><span>AWS re:Invent</span><time datetime="2026-12-03">Dec 3, 2026</time></li>
       <li><a href="https://drive.google.com/file/d/1pQ_Gqvhn0ShhMGiq5V6g2RxQEnJt1got/view">AIP Research Deck</a><span>Slides</span><time datetime="2026-12-01">Dec 1, 2026</time></li>
     </ul>
   </section>
@@ -197,8 +210,9 @@
     <div class="wrap">
       <img src="logo.webp" width="640" height="640" loading="lazy" alt="The AIP mascot: a muscular gorilla holding up a wrench">
       <div>
-        <h2>Let’s work together</h2>
-        <p>Want to experiment with AIP at your company, or collaborate on research? Email me at <a href="mailto:zach@aipgraph.org">zach@aipgraph.org</a>.</p>
+        <h2 id="contact">Trying AIP at your company?</h2>
+        <p>I want to work with teams putting AIP to the test on real workflows.</p>
+        <p>Get in touch: <a href="mailto:zach@aipgraph.org">zach@aipgraph.org</a></p>
       </div>
     </div>
   </section>
@@ -231,6 +245,15 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     setTimeout(() => { button.classList.remove("copied"); status.textContent = ""; }, 2500);
   });
 }
+
+// The small-screen menu opens without this; here it also closes after a choice, a tap elsewhere or Escape.
+const menu = document.querySelector(".menu");
+document.addEventListener("click", (event) => {
+  if (!menu.contains(event.target) || event.target.closest("a")) menu.open = false;
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); }
+});
 
 // The demo plays while it is on screen, unless the visitor paused it or asks for less motion.
 const demo = document.querySelector("video.shot");

@@ -173,7 +173,6 @@ footer p { margin: 0; }
   .to { justify-self: center; width: 2px; height: 2.25rem; }
   .to::after { right: -5px; top: auto; bottom: 0; border: 6px solid transparent; border-top: 10px solid var(--steel); border-bottom: 0; }
   .top nav { gap: 1rem; }
-  nav a[href="#why"], nav a[href="#how"], nav a[href="#research"] { display: none; }
   .plates { padding-left: 0; gap: 2px; }
   .plates.right { padding-right: 0; }
   .plates b { width: 6px; height: 70px; }
@@ -187,4 +186,16 @@ footer p { margin: 0; }
   .rows a { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-@media (max-width: 23rem) { nav a[href="#talks"] { display: none; } }
+/* the long menu where every name fits on one line; below that, Contact and a button that opens the list */
+nav a { white-space: nowrap; }
+.menu { display: none; position: relative; }
+.menu summary { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; cursor: pointer; list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu svg { width: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.menu div { position: absolute; z-index: 2; top: 100%; right: 0; display: grid; min-width: 12rem; padding: .4rem 0; background: var(--floor); border: 1px solid var(--line); border-radius: .4rem; box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .2); }
+.menu div a { padding: .65rem 1.1rem; }
+@media (max-width: 52rem) {
+  .top nav { align-items: center; }
+  .top nav > a:not([href="#contact"]) { display: none; }
+  .menu { display: block; }
+}
