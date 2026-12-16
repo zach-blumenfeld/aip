@@ -199,3 +199,6 @@ nav a { white-space: nowrap; }
   .top nav > a:not([href="#contact"]) { display: none; }
   .menu { display: block; }
 }
+/* the smallest phones: text small enough that the install address stays whole */
+@media (max-width: 23.4rem) { .barbell code, .barbell .prompt { font-size: clamp(.68rem, 3.75vw, .85rem); } }
+@media (max-width: 22rem) { .barbell .bar { padding-inline: .45rem 0; } .barbell button { width: 2.3rem; } }
