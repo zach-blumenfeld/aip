@@ -11,7 +11,7 @@
 # `AIP_REF=<version>` installs that release.
 set -euo pipefail
 
-AIP_REF="${AIP_REF:-0.9.1}"
+AIP_REF="${AIP_REF:-0.9.2}"
 
 info() { printf '\033[36m==>\033[0m %s\n' "$*"; }
 ok()   { printf '\033[32m✓\033[0m %s\n'  "$*"; }

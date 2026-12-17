@@ -9,7 +9,7 @@ keeping: by hand in the language ([`docs/language/spec.md`](language/spec.md)), 
 
 ```bash
 curl -sSfL https://aipgraph.org/install.sh | bash   # or: uv tool install --force agent-instruction-protocol
-aip --version                       # aip 0.9.1 language 0.9
+aip --version                       # aip 0.9.2 language 0.9
 aip skill install                   # the one `aip` skill; removes aip-compile and aip-runtime where an earlier aip put them
 ```
 
