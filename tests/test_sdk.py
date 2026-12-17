@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import sys
@@ -286,6 +287,61 @@ def test_an_rl_file_runs_as_the_same_bundle(tmp_path):
     assert client.describe(tmp_path / "billing.rl").bundle_id == compiled.bundle_id
     bad = client.compile(_broken_folder(tmp_path))
     assert not bad.ok and bad.errors and bad.bundle_id is None
+
+
+@pytest.mark.parametrize("target", ["folder", "rl"])
+def test_first_runs_on_several_threads_all_land_in_the_cache(tmp_path, target):
+    """aip#52: threads that find the cache empty used to share one temporary file per process."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    client = local()
+    path = AGENT
+    if target == "rl":
+        path = tmp_path / "agent.rl"
+        assert client.compile(AGENT, path).ok
+    start = Barrier(8)
+
+    def first_run(n: int):
+        workdir = tmp_path / f"run-{n}"
+        workdir.mkdir()
+        start.wait()
+        return client.run(path, {"message": CALM}, workdir=workdir)
+
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(first_run, range(8)))
+    assert all(isinstance(r, aip.Paused) for r in results), results
+    assert [p.name for p in bundles.bundles_dir().iterdir() if p.name.startswith(".")] == []
+
+
+@pytest.mark.parametrize("cached", [True, False])
+@pytest.mark.parametrize("way", ["store", "store_file", "store_bytes"])
+def test_a_refused_rename_keeps_the_bundle_already_cached(tmp_path, monkeypatch, way, cached):
+    """aip#52 on Windows, which refuses to replace a file another thread has open: the bundle that
+    thread cached is used. With nothing cached, the refusal is a real one and is raised."""
+    rl = tmp_path / "agent.rl"
+    assert local().compile(AGENT, rl).ok
+    bundle, home = bundles.read_bundle(rl), tmp_path / "home"
+    target = bundles.bundle_path(bundle.id, home)
+    replace = os.replace
+
+    def refused(src, dst):
+        if Path(dst) != target:          # the compiler's own rename, of the temporary file it writes
+            return replace(src, dst)
+        if cached:                       # another thread got there between the check and the rename
+            Path(dst).write_bytes(rl.read_bytes())
+        raise PermissionError(5, "Access is denied", str(src), None, str(dst))
+
+    monkeypatch.setattr(os, "replace", refused)
+    call = {"store": lambda: bundles.store(bundle, home), "store_file": lambda: bundles.store_file(rl, home),
+            "store_bytes": lambda: bundles.store_bytes(rl.read_bytes(), home)}[way]
+    if cached:
+        call()
+        assert bundles.read_bundle(target).id == bundle.id
+    else:
+        with pytest.raises(PermissionError):
+            call()
+    assert [p.name for p in target.parent.iterdir()] == ([target.name] if cached else []), "no temporary file is left"
 
 
 def _broken_folder(tmp_path: Path) -> Path:
