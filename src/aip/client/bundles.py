@@ -41,13 +41,21 @@ def is_cached(bundle_id: str, home: Path | None = None) -> bool:
     return bundle_path(bundle_id, home).is_file()
 
 
+def _temporary(target: Path) -> Path:
+    """A new, empty file beside `target` that no other call gets, not even one on another thread
+    of this process: threads that all find the cache empty write the same bundle at once."""
+    fd, name = tempfile.mkstemp(prefix=f".{target.stem[:12]}-", suffix=BUNDLE_SUFFIX, dir=target.parent)
+    os.close(fd)
+    return Path(name)
+
+
 def store(bundle: Bundle, home: Path | None = None) -> Path:
     """The cached `.rl` of a compiled bundle, written now if this id is new here."""
     target = bundle_path(bundle.id, home)
     if target.is_file():
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_name(f".{bundle.id[:12]}-{os.getpid()}{BUNDLE_SUFFIX}")
+    tmp = _temporary(target)
     try:
         write_bundle(bundle, tmp)
         os.replace(tmp, target)
@@ -63,7 +71,7 @@ def store_file(path: Path, home: Path | None = None) -> Bundle:
     target = bundle_path(bundle.id, home)
     if not target.is_file():
         target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_name(f".{bundle.id[:12]}-{os.getpid()}{BUNDLE_SUFFIX}")
+        tmp = _temporary(target)
         try:
             tmp.write_bytes(Path(path).read_bytes())
             os.replace(tmp, target)

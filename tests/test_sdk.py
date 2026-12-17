@@ -288,6 +288,31 @@ def test_an_rl_file_runs_as_the_same_bundle(tmp_path):
     assert not bad.ok and bad.errors and bad.bundle_id is None
 
 
+@pytest.mark.parametrize("target", ["folder", "rl"])
+def test_first_runs_on_several_threads_all_land_in_the_cache(tmp_path, target):
+    """aip#52: threads that find the cache empty used to share one temporary file per process."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    client = local()
+    path = AGENT
+    if target == "rl":
+        path = tmp_path / "agent.rl"
+        assert client.compile(AGENT, path).ok
+    start = Barrier(8)
+
+    def first_run(n: int):
+        workdir = tmp_path / f"run-{n}"
+        workdir.mkdir()
+        start.wait()
+        return client.run(path, {"message": CALM}, workdir=workdir)
+
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(first_run, range(8)))
+    assert all(isinstance(r, aip.Paused) for r in results), results
+    assert [p.name for p in bundles.bundles_dir().iterdir() if p.name.startswith(".")] == []
+
+
 def _broken_folder(tmp_path: Path) -> Path:
     folder = tmp_path / "broken"
     if not folder.exists():
