@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.2] — 2026-12-17
+
+One fix. Procedures and bundles made with 0.9.0 or 0.9.1 work as they are.
+
 ### Fixed
 - **First runs started on several threads at once.** When threads of one program each ran a procedure that was not in the bundle cache yet, most of the runs failed with `storage locked` or `No such file or directory`. Each thread now writes the bundle to a temporary file of its own ([#52](https://github.com/zach-blumenfeld/aip/issues/52)).
 

@@ -19,7 +19,7 @@ aip --version
 ```
 
 ```
-aip 0.9.1 language 0.9
+aip 0.9.2 language 0.9
 ```
 
 The installer puts `agent-instruction-protocol` in place with uv, sets `aip config server local`,

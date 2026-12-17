@@ -22,7 +22,7 @@ Three things are built here:
   workflow, and nothing of it in the Python build. `console/AGENTS.md` says what differs there.
 - **The VS Code extension** (`editors/vscode/`), built as a `.vsix`.
 
-0.9.1 is the current release and `main` is the branch to work from. The YAML format of 0.8 and
+0.9.2 is the current release and `main` is the branch to work from. The YAML format of 0.8 and
 before, the separate `aip-spec` package and the old `aip-console` repository are retired: nothing
 here reads them, `docs/upgrading.md` is for people coming from them, and `docs/archive/` keeps
 their documents.

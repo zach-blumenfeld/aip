@@ -1,6 +1,6 @@
 [project]
 name = "agent-instruction-protocol"
-version = "0.9.1"
+version = "0.9.2"
 description = "Agent Instruction Protocol: the procedure language and its compiler, the runtime, the server and the client, as one `aip` command"
 dynamic = ["readme"]    # README.md with its links made absolute, `fancy-pypi-readme` below
 license = "Apache-2.0"
