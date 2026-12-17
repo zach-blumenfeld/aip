@@ -49,6 +49,17 @@ def _temporary(target: Path) -> Path:
     return Path(name)
 
 
+def _into_place(tmp: Path, target: Path) -> None:
+    """Rename `tmp` to `target`. Windows refuses to replace a file that is open, which `target` is
+    when another thread or process has just cached the same bundle and is reading it. That file is
+    kept: its name is the hash of its content, so it is the bundle `tmp` holds."""
+    try:
+        os.replace(tmp, target)
+    except PermissionError:
+        if not target.is_file():
+            raise
+
+
 def store(bundle: Bundle, home: Path | None = None) -> Path:
     """The cached `.rl` of a compiled bundle, written now if this id is new here."""
     target = bundle_path(bundle.id, home)
@@ -58,7 +69,7 @@ def store(bundle: Bundle, home: Path | None = None) -> Path:
     tmp = _temporary(target)
     try:
         write_bundle(bundle, tmp)
-        os.replace(tmp, target)
+        _into_place(tmp, target)
     finally:
         if tmp.exists():
             tmp.unlink()
@@ -74,7 +85,7 @@ def store_file(path: Path, home: Path | None = None) -> Bundle:
         tmp = _temporary(target)
         try:
             tmp.write_bytes(Path(path).read_bytes())
-            os.replace(tmp, target)
+            _into_place(tmp, target)
         finally:
             if tmp.exists():
                 tmp.unlink()
@@ -98,7 +109,7 @@ def store_bytes(data: bytes, home: Path | None = None, expected_id: str | None =
         if target.is_file():
             tmp.unlink()
         else:
-            os.replace(tmp, target)
+            _into_place(tmp, target)
     finally:
         if tmp.exists():
             tmp.unlink()
