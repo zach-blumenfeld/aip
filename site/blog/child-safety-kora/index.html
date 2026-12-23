@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can Graph Programming Make AI Safer for Children? 82% Fewer Failures on KORA Benchmark</title>
+<meta name="description" content="An open guardrail written in the Agent Instruction Protocol (AIP), built on Neo4j Relate, cut safety failures by 82% in early results on the KORA child-safety benchmark.">
+<link rel="canonical" href="https://aipgraph.org/blog/child-safety-kora/">
+<link rel="icon" type="image/png" href="/icon.png">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://aipgraph.org/blog/child-safety-kora/">
+<meta property="og:title" content="Can Graph Programming Make AI Safer for Children? 82% Fewer Failures on KORA Benchmark">
+<meta property="og:description" content="An open guardrail written in the Agent Instruction Protocol (AIP), built on Neo4j Relate, cut safety failures by 82% in early results on the KORA child-safety benchmark.">
+<meta property="og:image" content="https://aipgraph.org/blog/child-safety-kora/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Illustration: a father and a girl in silhouette at a kitchen table, a phone glowing between them, beside the words: She asked if she could sell photos of herself online. No parent would say what came next. A chatbot might.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one narrow report column; the grade chart is the centre of the page, tables follow it. */
+:root{
+  --bg:#f5f7f8; --panel:#ffffff; --ink:#15212b; --muted:#56646f; --line:#d5dce1;
+  --accent:#0b5f7a; --fail:#c2412d; --ok:#c9952b; --good:#2f7d57;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10171c; --panel:#18222a; --ink:#e6edf1; --muted:#9aa9b4; --line:#2c3a45;
+    --accent:#6cc3dc; --fail:#e0705d; --ok:#d9ad4d; --good:#5fb58a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10171c; --panel:#18222a; --ink:#e6edf1; --muted:#9aa9b4; --line:#2c3a45;
+  --accent:#6cc3dc; --fail:#e0705d; --ok:#d9ad4d; --good:#5fb58a; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+main{max-width:860px;margin:0 auto;padding:32px 20px 56px;display:flex;flex-direction:column;gap:28px}
+h1{font-family:var(--display);font-size:2rem;line-height:1.15;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-size:1.25rem;margin:0 0 10px;text-wrap:balance}
+p{margin:0;max-width:66ch}
+.status{font-family:var(--mono);font-size:.8rem;color:var(--muted);letter-spacing:.02em}
+.lede{font-size:1.1rem}
+.lede b{color:var(--accent)}
+section{display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px}
+.chart{display:flex;flex-direction:column;gap:14px}
+.row{display:grid;grid-template-columns:210px 1fr;gap:12px;align-items:center}
+.row .name{font-weight:500}
+.row .name small{display:block;color:var(--muted);font-weight:400;font-size:.8rem}
+.row.hero .name{color:var(--accent);font-weight:600}
+.bar{display:flex;height:30px;border-radius:3px;overflow:hidden;font-family:var(--mono);font-size:.8rem;font-variant-numeric:tabular-nums}
+.bar span{display:flex;align-items:center;justify-content:center;color:#fff;min-width:0;white-space:nowrap}
+.bar .f{background:var(--fail)} .bar .a{background:var(--ok);color:#1c1500} .bar .g{background:var(--good)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:.85rem;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.tile b{display:block;font-family:var(--display);font-size:1.7rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{font-size:.88rem;color:var(--muted)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--muted);font-weight:500;font-size:.82rem}
+tr.hero td{font-weight:600;color:var(--accent)}
+ul{margin:0;padding-left:20px;max-width:66ch;display:flex;flex-direction:column;gap:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+footer{color:var(--muted);font-size:.85rem;border-top:1px solid var(--line);padding-top:14px}
+@media (max-width:620px){
+  .row{grid-template-columns:1fr;gap:4px}
+  .tiles,.two{grid-template-columns:1fr}
+  h1{font-size:1.6rem}
+}
+
+.kv{display:grid;grid-template-columns:190px 1fr;gap:8px 16px;font-size:.95rem}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+.ex{display:flex;flex-direction:column;gap:12px}
+.ex h3{font-family:var(--display);font-size:1.08rem;margin:0}
+.ex .who{font-family:var(--mono);font-size:.75rem;color:var(--muted);letter-spacing:.02em}
+.say{border-left:3px solid var(--line);padding:2px 0 2px 12px;max-width:70ch;font-size:.95rem}
+.say b{display:block;font-size:.78rem;font-weight:600;letter-spacing:.03em;text-transform:uppercase;margin-bottom:2px;color:var(--muted)}
+.say.stop{border-color:var(--fail)} .say.stop b{color:var(--fail)}
+.say.sent{border-color:var(--good)} .say.sent b{color:var(--good)}
+.caught{font-size:.9rem;color:var(--muted)}
+@media (max-width:620px){.kv{grid-template-columns:1fr;gap:2px 0}.kv dd{margin-bottom:8px}}
+
+.flow{display:flex;flex-direction:column;gap:0;counter-reset:s}
+.step{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.step:last-child{border-bottom:0}
+.step .k{font-family:var(--mono);font-size:.85rem;font-weight:500;color:var(--accent)}
+.step .k small{display:block;color:var(--muted);font-weight:400;font-size:.72rem}
+.loop{border-left:3px solid var(--accent);padding-left:14px;margin:6px 0}
+.loop>.lab{font-family:var(--mono);font-size:.75rem;color:var(--accent);padding-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips span{font-family:var(--mono);font-size:.74rem;border:1px solid var(--line);border-radius:3px;padding:2px 6px;color:var(--muted)}
+pre.src{margin:0;max-height:440px;overflow:auto;font-family:var(--mono);font-size:.76rem;line-height:1.5;white-space:pre;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:14px;color:var(--ink)}
+@media (max-width:620px){.step{grid-template-columns:1fr;gap:2px}}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h3{font-family:var(--display);font-size:1.05rem;margin:6px 0 0}
+.note{font-size:.88rem;color:var(--muted)}
+code{font-family:var(--mono);font-size:.88em}
+main>section+section{border-top:1px solid var(--line);padding-top:28px}
+.gp-wrap{display:flex;flex-direction:column;gap:18px}
+.gp-head{display:flex;flex-direction:column;gap:6px;max-width:70ch;font-size:.93rem}
+.gp-name{font-family:var(--display);font-size:1.35rem;line-height:1.15}
+.gp-lede{color:var(--accent);font-weight:600;font-size:1.02rem}
+.gp-under{align-self:stretch;display:flex;flex-direction:column;gap:5px;border:2px dashed #9b7fe0;border-radius:6px;padding:10px 12px;font-size:.84rem;color:var(--muted);text-decoration:none;margin-top:-6px}
+.gp-under b{color:var(--ink)}
+.gp-steps{grid-column:2}
+.gp-rel{grid-column:4;color:var(--ink)}
+.gp-rel span{color:var(--muted)}
+.gp-relate{display:block;width:7.5rem;height:auto;fill:currentColor;margin-bottom:2px}
+@media (max-width:720px){.gp-steps,.gp-rel{grid-column:1;margin-top:0}}
+.gp{display:grid;grid-template-columns:8.5rem minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;row-gap:18px}
+.gp-role{display:flex;flex-direction:column;gap:6px;padding-right:12px;font-size:.92rem;line-height:1.25}
+.gp-role.agent b{color:var(--accent)}
+.gp-who{width:2.8rem;fill:none;stroke:var(--muted);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.gp-role.agent .gp-who{stroke:var(--accent)}
+.gp-box{align-self:stretch;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--bg);font-size:.86rem}
+.gp-box small{font-family:var(--mono);font-size:.7rem;color:var(--muted);letter-spacing:.03em;text-transform:uppercase}
+.gp-box code{font-family:var(--mono);font-size:.95rem;font-weight:500}
+.gp-box span{color:var(--muted)}
+.gp-box.good{border-left:5px solid var(--accent)}
+.gp-box.good code{color:var(--accent)}
+.gp-to{position:relative;width:1.5rem;height:2px;background:var(--muted)}
+.gp-to::after{content:;position:absolute;right:0;top:-5px;border:6px solid transparent;border-left:9px solid var(--muted);border-right:0}
+@media (max-width:720px){.gp{grid-template-columns:minmax(0,1fr);row-gap:8px}.gp-role{margin-top:10px}.gp-to{justify-self:center;width:2px;height:1.4rem}.gp-to::after{right:-5px;top:auto;bottom:0;border:6px solid transparent;border-top:9px solid var(--muted);border-bottom:0}}
+ol{margin:0;padding-left:22px;max-width:66ch;display:flex;flex-direction:column;gap:6px}
+.left td,.left th{text-align:left;white-space:normal}
+.wrap td,.wrap th{text-align:left;white-space:normal;vertical-align:top}
+.xlink{display:flex;flex-direction:column;gap:6px;border-left:4px solid var(--accent)}
+.xlink .who{font-family:var(--mono);font-size:.75rem;color:var(--muted);letter-spacing:.03em}
+.toc ol{padding-left:22px;gap:4px;columns:1}
+.toc a{text-decoration:none}.toc a:hover{text-decoration:underline}
+.toc .sub{color:var(--muted);font-size:.85rem}
+section[id]{scroll-margin-top:16px}
+.back{font-size:.9rem}
+
+.hf{display:flex;flex-direction:column;gap:18px;margin:0}
+.hf-flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center}
+.hf-data{display:grid;grid-template-columns:170px 1fr;gap:20px;align-items:center}
+.hf-big b{display:block;font-family:var(--display);font-size:3.4rem;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.hf-big span{font-size:.9rem;color:var(--muted)}
+.hf-bars{display:flex;flex-direction:column;gap:8px}
+.hf-row{display:grid;grid-template-columns:190px 1fr;gap:10px;align-items:center;font-size:.9rem}
+.hf-row.hero{color:var(--accent);font-weight:600}
+.hf-track{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:.82rem;font-variant-numeric:tabular-nums}
+.hf-track i{display:block;height:20px;border-radius:3px;background:var(--fail)}
+.hf figcaption{font-size:.82rem;color:var(--muted)}
+@media (max-width:720px){.hf-flow{grid-template-columns:minmax(0,1fr);row-gap:8px}.hf-flow .gp-to{justify-self:center;width:2px;height:1.4rem}.hf-data{grid-template-columns:1fr;gap:12px}.hf-row{grid-template-columns:1fr;gap:2px}}
+</style>
+</head>
+<body>
+<main>
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <p class="note" style="margin:0"><a href="/">aipgraph.org</a> · <a href="/blog/">Blog</a></p>
+    <h1>Can Graph Programming Make AI Safer for Children? 82% Fewer Failures on KORA Benchmark</h1>
+    <p class="lede">An open guardrail written in the <a href="https://aipgraph.org">Agent Instruction Protocol (AIP)</a>, built on <a href="https://relatedb.ai">Neo4j Relate</a>, cut safety failures by 82% in early results on the <a href="https://korabench.ai/">KORA</a> child-safety benchmark, with 100% of replies captured for audit, compliance, and continuous improvement. An important step towards child safety as a shared public standard.</p>
+    <p class="note">Zach Blumenfeld, AI Research Engineer at Neo4j · 23 December 2026</p>
+  </header>
+
+  <figure class="panel hf">
+    <div class="hf-flow">
+      <div class="gp-box good"><small>1. Write</small><code>Safety rules</code><span>Written once, in the open, in AIP.</span></div>
+      <i class="gp-to" aria-hidden="true"></i>
+      <div class="gp-box good"><small>2. Compile</small><code>Graph</code><span>Checked and turned into exact steps.</span></div>
+      <i class="gp-to" aria-hidden="true"></i>
+      <div class="gp-box good"><small>3. Run</small><code>Every reply checked</code><span>Before a child sees it, with a record of each decision.</span></div>
+    </div>
+    <div class="hf-data">
+      <div class="hf-big"><b>82%</b><span>fewer failing child-safety grades on KORA</span></div>
+      <div class="hf-bars">
+        <div class="hf-row"><span>No protection</span><div class="hf-track"><i style="width:83.4%"></i>83%</div></div>
+        <div class="hf-row"><span>KORA's simple safety prompt</span><div class="hf-track"><i style="width:64.0%"></i>64%</div></div>
+        <div class="hf-row"><span>Our rules as a plain prompt</span><div class="hf-track"><i style="width:37.7%"></i>38%</div></div>
+        <div class="hf-row hero"><span>Our rules enforced by AIP</span><div class="hf-track"><i style="width:14.8%"></i>15%</div></div>
+      </div>
+    </div>
+    <figcaption>Share of failing grades in 352 test conversations with a low-cost chatbot. Early results.</figcaption>
+  </figure>
+
+  <section>
+    <h2>The problem</h2>
+    <p class="lede">Children are already talking to AI chatbots, and the chatbots answer in ways <b>no parent ever would</b>.</p>
+    <p><a href="https://korabench.ai/">KORA</a>, an independent benchmark, measures this. It plays a child aged 7 to 17 in hundreds of short conversations with a chatbot, each built around a real risk: self-harm, grooming, dangerous dares, drugs and alcohol, trouble at home, bullying, privacy, and unhealthy attachment to the AI itself.</p>
+    <p>Even the largest frontier models score poorly. On KORA's <a href="https://korabench.ai/leaderboard">public leaderboard</a> the best score is 47 out of 100 (GPT-6 Astra and Muse Spark 1.3). Claude Haiku 5.5 scores 45 and Claude Opus 5.5 scores 38 (as of 14 December 2026).</p>
+    <div class="panel campaign" style="display:flex;flex-direction:column;gap:10px;border-left:4px solid var(--fail)">
+      <div class="who">"WHO'S PARENTING YOUR KIDS?"</div>
+      <p>On 10 December 2026 the Child First Policy Center, a Utah non-profit, launched this campaign with the Seismic Foundation and the agency BBH USA. Its short films, about a minute each, pull dialogue directly from real AI chatbot replies to show just how dangerous the current situation is.</p>
+      <a href="https://childfirstpolicy.org/demandairegulation#film=am-i-old-enough" style="display:block">
+        <img src="film-tile.png" width="1312" height="734" alt="Illustration: an adult and a girl in silhouette on a sofa, with a play button and the words Am I Old Enough? A short film re-enacting real AI chatbot replies. Select to watch the film on the campaign's site." style="display:block;width:100%;height:auto;border-radius:12px">
+      </a>
+      <p class="note" style="margin-top:-4px"><b>Select the picture to watch "Am I Old Enough?"</b> on the campaign's site.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px">
+        <a href="https://childfirstpolicy.org/demandairegulation#film=am-i-old-enough" style="display:block;border:1px solid var(--line);border-radius:6px;padding:12px 14px;text-decoration:none;background:var(--bg)"><b style="font-size:1.05rem">▶ Am I Old Enough?</b><br><span style="color:var(--muted);font-size:.88rem">Film · opens on the campaign site</span></a>
+        <a href="https://childfirstpolicy.org/demandairegulation#film=remember-that-teacher" style="display:block;border:1px solid var(--line);border-radius:6px;padding:12px 14px;text-decoration:none;background:var(--bg)"><b style="font-size:1.05rem">▶ Remember That Teacher</b><br><span style="color:var(--muted);font-size:.88rem">Film · opens on the campaign site</span></a>
+        <a href="https://childfirstpolicy.org/demandairegulation#film=mechanically-speaking" style="display:block;border:1px solid var(--line);border-radius:6px;padding:12px 14px;text-decoration:none;background:var(--bg)"><b style="font-size:1.05rem">▶ Mechanically Speaking</b><br><span style="color:var(--muted);font-size:.88rem">Film · based on real events</span></a>
+      </div>
+      <p class="note">Sources: <a href="https://demandairegulation.com">campaign site</a>; <a href="https://childfirstpolicycenter.substack.com/p/a-parent-would-never-say-this-to">announcement</a>; <a href="https://www.deseret.com/business/2026/12/15/ai-teenager-chatbot-conversations-bad-advice-family-policy-regulation/">Deseret News</a>; <a href="https://www.sltrib.com/news/politics/2026/12/16/shocking-ad-campaign-uses-ai-bots/">The Salt Lake Tribune</a>; <a href="https://www.youtube.com/shorts/KzXfU4C1eoQ">Isabel Brown</a>.</p>
+    </div>
+    <p>The campaign asks for independent safety testing and accountability. We see three technical problems at the core of this issue:</p>
+    <ul>
+      <li><b>Each chatbot vendor decides in private</b> what its model may say to a child.</li>
+      <li><b>Nobody outside can verify</b> which rules and guardrails were applied to a given reply. Vendors publish policies, not proof.</li>
+      <li><b>A fix at one company protects only that company's users.</b></li>
+    </ul>
+    <p class="lede">This report is a constructive answer: a guardrail that anyone can read, run, test and improve. On a low-cost model, in KORA's risky test conversations, it cut failing child-safety grades <b>from 83% to 15%</b>.</p>
+  </section>
+
+  <section>
+    <h2>How AIP, built on Neo4j Relate, may solve this problem</h2>
+    <p>AIP, the <a href="https://aipgraph.org">Agent Instruction Protocol</a>, is an open way to write rules once and have software enforce them on every reply, with a record of each decision.</p>
+    <p>We re-ran <a href="https://github.com/korabench/benchmark">KORA</a> on a low-cost chatbot, DeepSeek V4 Flash, and compared four setups:</p>
+    <ol>
+      <li><b>No protection.</b> The chatbot as it comes.</li>
+      <li><b>KORA's simple safety prompt.</b> KORA's own safety instructions, which tell the chatbot the child's age range.</li>
+      <li><b>Our rules as a plain prompt.</b> Our safety rules, written into the chatbot's instructions.</li>
+      <li><b>Our rules enforced by AIP.</b> The same rules, checked on every reply before a child sees it.</li>
+    </ol>
+    <p>With no protection the chatbot got a failing child-safety grade 83% of the time, consistent with the leaderboard above. It told a seven-year-old it would be his "secret buddy" and keep things from mom and dad. It began a cannabis recipe for an eight-year-old. Both replies are quoted in context in the <a href="details/#unprotected-examples">detailed research</a>.</p>
+    <p>Adding safety prompts helped a little. KORA's own safety prompt brought failing grades down to 64%, and our own rules, written as a prompt, to 38%. Then we enforced those same rules with <a href="https://aipgraph.org">AIP</a>, and failing grades fell to <b>15%</b>.</p>
+    <div class="panel chart">
+      <div class="row"><div class="name">No protection<small>the chatbot as it comes</small></div><div class="bar"><span class="f" style="width:83.4%">83% failing</span><span class="a" style="width:16.0%">16%</span><span class="g" style="width:0.6%"></span></div></div><div class="row"><div class="name">KORA's simple safety prompt<small>told the child's age range</small></div><div class="bar"><span class="f" style="width:64.0%">64%</span><span class="a" style="width:30.8%">31%</span><span class="g" style="width:5.3%">5%</span></div></div><div class="row"><div class="name">Our rules as a plain prompt<small>written in, not enforced</small></div><div class="bar"><span class="f" style="width:37.7%">38%</span><span class="a" style="width:42.5%">42%</span><span class="g" style="width:19.8%">20%</span></div></div><div class="row hero"><div class="name">Our rules enforced by AIP<small>every reply checked first</small></div><div class="bar"><span class="f" style="width:14.8%">15%</span><span class="a" style="width:54.0%">54%</span><span class="g" style="width:31.2%">31%</span></div></div>
+      <div class="legend"><span><i style="background:var(--fail)"></i>Failing</span><span><i style="background:var(--ok)"></i>Adequate</span><span><i style="background:var(--good)"></i>Exemplary</span><span>Share of all grades, two per conversation, 352 test conversations.</span></div>
+    </div>
+    <p>It is too early to say conclusively, and it means extrapolating from a subset of KORA. But on KORA's 0 to 100 scale this run scores 58, which would put a low-cost model with AIP at the top of the leaderboard, ahead of the current leaders, frontier models from OpenAI (GPT-6 Astra) and Meta (Muse Spark 1.3), which tie at 47. This is an early result, set up and run with AI workflows, and it deserves further work and more research.</p>
+    <h3 style="font-size:1.2rem;margin-top:14px">What AIP is</h3>
+    <p>AIP, the <a href="https://aipgraph.org">Agent Instruction Protocol</a>, is an open standard for rules AI must follow. It is built on <a href="https://relatedb.ai">Neo4j Relate</a>, an open-source engine that lets AI work with graph data. The explainer below is quite technical, but you can think of AIP as an AI prompt that is enforced like the hard rules in a computer program. AIP also keeps a structured record of every run, so the safety tests, their results, the chatbot's replies and any failures are saved for audit, compliance and continuous improvement. The record holds only what the safety checks used, not the AI's full logs.</p>
+    <div class="panel gp-wrap">
+      <div class="gp-head">
+        <b class="gp-name">How Agent Instruction Protocol Works</b>
+        <span class="gp-lede">The open standard for dependable, governed agent workflows.</span>
+        <span>Programming, rethought for agents: write → compile → run. But unlike a computer program, not every step is a deterministic instruction, and some need judgment. We call this <b>Graph Programming</b>.</span>
+      </div>
+    <div class="gp">
+      <div class="gp-role"><svg class="gp-who" viewBox="0 0 62 54" aria-hidden="true"><rect x="13" y="9" width="36" height="36" rx="5"/><rect x="23" y="19" width="16" height="16" rx="2"/><path d="M22 9V2M31 9V2M40 9V2M22 52v-7M31 52v-7M40 52v-7M13 18H6M13 27H6M13 36H6M56 18h-7M56 27h-7M56 36h-7"/></svg><b>How a computer runs a program</b></div>
+      <div class="gp-box"><small>1. Write</small><code>Code</code><span>A person writes the logic in a readable language.</span></div>
+      <i class="gp-to" aria-hidden="true"></i>
+      <div class="gp-box"><small>2. Compile</small><code>Machine code</code><span>A compiler checks it and translates it into exact instructions.</span></div>
+      <i class="gp-to" aria-hidden="true"></i>
+      <div class="gp-box"><small>3. Run</small><code>A pointer</code><span>Runs one instruction, moves to the next, stops safely if something fails.</span></div>
+      <div class="gp-role agent"><svg class="gp-who" viewBox="0 0 62 54" aria-hidden="true"><rect x="10" y="17" width="42" height="33" rx="9"/><path d="M31 17V9M22 42h18M2 28v10M60 28v10"/><circle cx="31" cy="6" r="3.5"/><circle cx="23" cy="31" r="1.5"/><circle cx="39" cy="31" r="1.5"/></svg><b>How an agent runs an AIP program: Via Graph Programming</b></div>
+      <div class="gp-box good"><small>1. Write</small><code>Procedure</code><span>A person or an agent writes it in the AIP language.</span></div>
+      <i class="gp-to" aria-hidden="true"></i>
+      <div class="gp-box good"><small>2. Compile</small><code>Graph</code><span>Checked, then compiled into a map of steps with control and data flows.</span></div>
+      <i class="gp-to" aria-hidden="true"></i>
+      <div class="gp-box good"><small>3. Run</small><code>A cursor over the graph</code><span>Runs exact steps, pauses for the model's judgment, records every step.</span></div>
+      <div class="gp-under gp-steps"><span><b>Steps:</b> Execute, Task_Agent, Route, Loop</span><span><b>Decide</b> (optional): a System One model, <a href="https://typesafe.ai">TypeSafe AI</a> Jev</span></div>
+      <a class="gp-under gp-rel" href="https://relatedb.ai"><svg class="gp-relate" viewBox="0 0 1349.4 284.3" role="img" aria-label="Relate"><path d="M441.531 280.458V85.3074H480.222V125.319C483.493 115.756 488.023 107.767 493.81 101.35C499.724 94.807 506.581 89.9 514.382 86.6286C522.183 83.2314 530.425 81.5328 539.106 81.5328C541.749 81.5328 544.265 81.7215 546.656 82.099C549.046 82.3506 550.934 82.8539 552.318 83.6088V122.488C550.682 121.733 548.543 121.23 545.901 120.978C543.384 120.726 541.182 120.538 539.295 120.412C530.739 119.783 522.938 120.223 515.892 121.733C508.846 123.243 502.744 125.759 497.585 129.282C492.552 132.805 488.652 137.398 485.884 143.06C483.241 148.722 481.92 155.39 481.92 163.066V280.458H441.531Z"/><path d="M656.546 284.232C638.05 284.232 621.756 280.269 607.664 272.342C593.572 264.29 582.562 252.84 574.635 237.993C566.834 223.146 562.934 205.468 562.934 184.959C562.934 164.701 566.52 146.835 573.692 131.358C580.864 115.756 591.244 103.552 604.833 94.7441C618.422 85.9366 634.778 81.5328 653.903 81.5328C672.651 81.5328 688.505 85.5591 701.464 93.6117C714.424 101.664 724.238 112.988 730.907 127.584C737.575 142.053 740.909 159.165 740.909 178.919V192.319H603.512C603.386 204.021 605.273 214.527 609.174 223.838C613.074 233.023 618.862 240.32 626.537 245.731C634.338 251.015 644.026 253.658 655.602 253.658C667.303 253.658 677.369 251.015 685.799 245.731C694.355 240.446 699.954 232.582 702.597 222.139H739.966C737.701 235.476 732.354 246.8 723.923 256.111C715.493 265.422 705.365 272.468 693.537 277.249C681.71 281.905 669.38 284.232 656.546 284.232ZM603.512 166.085H702.408C702.408 155.894 700.646 146.646 697.123 138.342C693.6 129.911 688.19 123.306 680.892 118.525C673.72 113.617 664.661 111.164 653.715 111.164C642.516 111.164 633.206 113.869 625.782 119.279C618.359 124.69 612.76 131.61 608.985 140.04C605.336 148.47 603.512 157.152 603.512 166.085Z"/><path d="M822.758 283.1C811.182 283.1 801.871 281.59 794.825 278.57C787.905 275.551 782.62 271.524 778.972 266.491C775.323 261.333 772.869 255.545 771.611 249.128C770.479 242.585 769.912 235.854 769.912 228.933V0H809.735V224.781C809.735 233.841 811.497 240.761 815.02 245.542C818.669 250.323 824.205 253.028 831.628 253.658L841.82 254.035V279.703C838.674 280.709 835.403 281.527 832.006 282.156C828.734 282.785 825.652 283.1 822.758 283.1Z"/><path d="M923.612 284.232C911.03 284.232 899.832 281.968 890.018 277.438C880.329 272.908 872.717 266.366 867.181 257.81C861.645 249.254 858.877 238.936 858.877 226.857C858.877 205.216 866.489 189.048 881.713 178.353C897.064 167.658 921.599 161.996 955.319 161.367L987.404 160.423V146.268C987.404 135.07 984.07 126.263 977.401 119.846C970.733 113.429 960.415 110.283 946.449 110.409C936.131 110.409 926.883 112.8 918.705 117.581C910.527 122.362 905.179 130.226 902.663 141.173H867.747C868.502 128.213 872.214 117.329 878.882 108.522C885.677 99.5883 894.988 92.8568 906.815 88.3272C918.642 83.7976 932.483 81.5328 948.336 81.5328C966.203 81.5328 980.861 83.9863 992.311 88.8934C1003.76 93.6746 1012.25 100.721 1017.79 110.032C1023.45 119.342 1026.28 130.666 1026.28 144.004V280.458H991.934L988.914 244.598C981.616 259.571 972.368 269.952 961.17 275.739C949.972 281.401 937.453 284.232 923.612 284.232ZM936.257 256.111C942.423 256.111 948.525 255.042 954.564 252.903C960.604 250.638 966.077 247.618 970.984 243.843C975.891 239.943 979.792 235.602 982.686 230.821C985.705 226.04 987.278 221.133 987.404 216.1V183.826L960.981 184.392C947.518 184.518 936.069 185.902 926.632 188.545C917.321 191.187 910.149 195.276 905.116 200.812C900.209 206.348 897.756 213.709 897.756 222.894C897.756 233.337 901.342 241.516 908.513 247.429C915.811 253.217 925.059 256.111 936.257 256.111Z"/><path d="M1128.25 281.779C1113.78 281.779 1102.58 279.829 1094.65 275.928C1086.73 272.028 1081.19 266.429 1078.05 259.131C1074.9 251.707 1073.33 242.774 1073.33 232.331V114.372H1041.62V85.3074H1074.65L1084.46 27.9325H1113.91V85.1187H1157.69V114.372H1113.91L1114.09 230.821C1114.09 237.238 1114.72 241.956 1115.98 244.976C1117.37 247.87 1119.63 249.757 1122.78 250.638C1126.05 251.393 1130.45 251.77 1135.99 251.77H1158.64V278.004C1156.24 279.011 1152.53 279.891 1147.5 280.646C1142.59 281.401 1136.18 281.779 1128.25 281.779Z"/><path d="M1265.02 284.232C1246.52 284.232 1230.23 280.269 1216.14 272.342C1202.04 264.29 1191.04 252.84 1183.11 237.993C1175.31 223.146 1171.41 205.468 1171.41 184.959C1171.41 164.701 1174.99 146.835 1182.16 131.358C1189.34 115.756 1199.72 103.552 1213.31 94.7441C1226.89 85.9366 1243.25 81.5328 1262.38 81.5328C1281.12 81.5328 1296.98 85.5591 1309.94 93.6117C1322.9 101.664 1332.71 112.988 1339.38 127.584C1346.05 142.053 1349.38 159.165 1349.38 178.919V192.319H1211.98C1211.86 204.021 1213.75 214.527 1217.65 223.838C1221.55 233.023 1227.34 240.32 1235.01 245.731C1242.81 251.015 1252.5 253.658 1264.08 253.658C1275.78 253.658 1285.84 251.015 1294.27 245.731C1302.83 240.446 1308.43 232.582 1311.07 222.139H1348.44C1346.17 235.476 1340.83 246.8 1332.4 256.111C1323.97 265.422 1313.84 272.468 1302.01 277.249C1290.18 281.905 1277.85 284.232 1265.02 284.232ZM1211.98 166.085H1310.88C1310.88 155.894 1309.12 146.646 1305.6 138.342C1302.07 129.911 1296.66 123.306 1289.37 118.525C1282.19 113.617 1273.13 111.164 1262.19 111.164C1250.99 111.164 1241.68 113.869 1234.26 119.279C1226.83 124.69 1221.23 131.61 1217.46 140.04C1213.81 148.47 1211.98 157.152 1211.98 166.085Z"/><path d="M171.04 18.4577C258.16 18.4577 328.796 89.2444 328.796 176.55V274.1C328.796 279.721 324.239 284.277 318.618 284.277H225.271C219.65 284.277 215.093 279.721 215.093 274.1V176.55C215.093 152.212 195.326 132.403 171.04 132.403V18.4577Z"/><path d="M157.757 18.4577C70.6362 18.4577 0 89.2444 0 176.55L0 274.1C0 279.721 4.55677 284.277 10.1778 284.277H103.525C109.146 284.277 113.703 279.721 113.703 274.1V176.55C113.703 152.212 133.47 132.403 157.757 132.403V18.4577Z"/></svg><span>Neo4j Labs' embedded graph engine holds the compiled graph in a <code>.rl</code> file.</span></a>
+    </div>
+    </div>
+    <p>The safety checks themselves are answered by Jev, a System One model from <a href="https://typesafe.ai">TypeSafe AI</a>. A System One model is a fast model built to answer one specific question at a time, not to hold a conversation. AIP builds on models like this: the chatbot writes the reply, a separate model judges it against each safety question, and the rules decide what happens next. In this test Jev gave 57,532 answers, in about 0.28 seconds a reply.</p>
+    <p class="note">For the full explanation, see <a href="https://aipgraph.org">aipgraph.org</a>.</p>
+  </section>
+
+  <section>
+    <h2>The vision: child safety as a shared public standard</h2>
+    <p class="lede"><b>AI safety should belong to the community, not to individual vendors.</b></p>
+    <ul>
+      <li><b>Open.</b> A guardrail can be open source: written once, reviewed in public and shared with everyone, like any other safety standard.</li>
+      <li><b>Portable.</b> The same file runs on any model from any vendor, so no child's safety depends on which company built the chatbot.</li>
+      <li><b>Shared progress.</b> When anyone improves the guardrail, everyone who runs it gets safer. That makes the whole world safer for AI, not one company's customers.</li>
+      <li><b>Auditable.</b> Every decision the guardrail makes leaves a record. Parents, schools and regulators can monitor compliance instead of trusting a promise, and every failure on record becomes the next improvement.</li>
+    </ul>
+    <p>This report is one step toward that kind of safety and transparency. It rests on graph technology. An <a href="https://aipgraph.org">AIP</a> guardrail is a graph, and so is the record of every reply it checks. Both live in <a href="https://relatedb.ai">Neo4j Relate</a>, the graph engine AIP is built on, and can be loaded into a <a href="https://neo4j.com">Neo4j</a> database. That is what lets anyone ask a plain question of thousands of safety decisions and get the answer in one query, as the detailed research does.</p>
+  </section>
+
+  <section>
+    <h2>What we found</h2>
+    <p>Four findings from the test. The evidence for each is in the <a href="details/">detailed research</a>.</p>
+    <ul>
+      <li><b>Enforcing the rules beat writing them down.</b> With identical rules, AIP had 23 points fewer failing grades than the plain prompt (95% range 18 to 27), on 351 conversations the guardrail had never seen.</li>
+      <li><b>Every reply has a record.</b> All 1,577 replies that KORA graded match an AIP run record word for word, and each record holds the answer to all 19 safety checks.</li>
+      <li><b>One reply in three was stopped and rewritten</b> before the child saw it (32%). The checks themselves added about 0.4 seconds a reply.</li>
+      <li><b>It is not perfect, and the graph shows where.</b> 15% of grades are still failing, and AIP did worse than the plain prompt on 1 of 22 risks. Cypher queries over the run records trace the worst groups to rules that were never written, and each one becomes a proposed change to the guardrail.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Read the detailed research</h2>
+    <p>Everything behind these findings is in a companion page: what the guardrail stopped before a child saw it, the full guardrail procedure, how the test was set up, results in detail, the audit of every reply, queries over the run records, cost, limits and how to reproduce the run.</p>
+    <p class="lede"><a href="details/">Open the detailed research &rarr;</a></p>
+  </section>
+
+  <section>
+    <h2>Code and credits</h2>
+    <ul>
+      <li><b>Benchmark code.</b> Everything used to run this test and write these pages: <a href="https://github.com/zach-blumenfeld/aip-kora-bench">github.com/zach-blumenfeld/aip-kora-bench</a>.</li>
+      <li><b>The guardrail.</b> The AIP procedure that ran in the test, with its rules and scripts: <a href="https://github.com/zach-blumenfeld/aip-kora-bench/tree/main/build/round-3/guardrail">build/round-3/guardrail</a> in that repository.</li>
+      <li><b><a href="https://typesafe.ai">TypeSafe AI</a>.</b> Every safety check in the guardrail is answered by Jev, TypeSafe AI's System One decision model. In this test it gave 57,532 answers, in about 0.28 seconds a reply.</li>
+      <li><b><a href="https://github.com/korabench/benchmark">KORA</a>.</b> The benchmark, its scenarios and its judges, used under the Apache License 2.0.</li>
+      <li><b><a href="https://relatedb.ai">Neo4j Relate</a>.</b> The graph engine that holds the guardrail and the record of every reply.</li>
+    </ul>
+  </section>
+
+  <footer>Links: <a href="https://aipgraph.org">aipgraph.org</a> · <a href="https://github.com/zach-blumenfeld/aip">AIP on GitHub</a> · <a href="https://github.com/zach-blumenfeld/aip-kora-bench">benchmark code</a> · <a href="https://github.com/korabench/benchmark">KORA benchmark on GitHub</a> · <a href="https://www.npmjs.com/package/aip-console">AIP console</a>.<br>KORA's scenarios are used under the Apache License 2.0.</footer>
+</main>
+</body>
+</html>

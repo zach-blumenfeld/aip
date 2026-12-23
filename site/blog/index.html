@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog · AIP</title>
+<meta name="description" content="Reports and posts about the Agent Instruction Protocol.">
+<link rel="canonical" href="https://aipgraph.org/blog/">
+<link rel="icon" type="image/png" href="/icon.png">
+<meta name="theme-color" content="#f4f5f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101112" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/style.css">
+<style>
+.posts { display: grid; gap: 2rem; padding-block: 1.5rem 4rem; }
+.post { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 1.5rem 2rem; align-items: center; text-decoration: none; }
+.post img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); display: block; }
+.post h2 { margin: .3rem 0 .6rem; text-align: left; }
+.post p { margin: 0; color: var(--soft); }
+.post .when { font: .85rem var(--mono); color: var(--soft); }
+.post:hover h2 { color: var(--accent); }
+@media (max-width: 46rem) { .post { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="name" href="/"><img src="/logo.webp" width="640" height="640" alt="">AIP</a>
+  <nav aria-label="Site">
+    <a href="/">Home</a>
+    <a href="/blog/" aria-current="page">Blog</a>
+    <a href="https://github.com/zach-blumenfeld/aip">GitHub</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <h1>Blog</h1>
+  <div class="posts">
+    <a class="post" href="/blog/child-safety-kora/">
+      <img src="/blog/child-safety-kora/card.png" width="1200" height="630" alt="">
+      <div>
+        <span class="when">Report · December 2026</span>
+        <h2>Can Graph Programming Make AI Safer for Children? 82% Fewer Failures on KORA Benchmark</h2>
+        <p>An open guardrail written in AIP, built on Neo4j Relate, cut safety failures by 82% in early results on the KORA child-safety benchmark, with every reply captured for audit.</p>
+      </div>
+    </a>
+  </div>
+</main>
+
+</body>
+</html>
