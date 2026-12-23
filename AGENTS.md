@@ -54,7 +54,7 @@ their documents.
 | `install.sh` | the one-command installer: uv, `agent-instruction-protocol` (pinned by `AIP_REF`, which moves with each release; the `[server]` extra it names is empty), `aip config server local` when no server is set, the `aip` skill, `aip skill prune` |
 | `.github/workflows/release.yml` | the release workflow, below |
 | `.github/workflows/console-release.yml` | the console's release workflow: builds from `console/`, tags `console-vX.Y.Z`, stages `aip-console` on npm for the maintainer's approval (`console/AGENTS.md`) |
-| `site/` | the page at https://aipgraph.org: plain HTML and CSS, loading nothing from other sites; `build.py` puts it, `install.sh` and the demo in `site/dist/` (not committed), and `--serve` previews it |
+| `site/` | the pages at https://aipgraph.org: the home page is plain HTML and CSS, loading nothing from other sites; the blog is `blog/` (its list, and one folder per post, whose pages load their font from Google Fonts), and a short address such as `ai-child-safety/` is a folder that forwards to a post; `build.py` puts them, `install.sh` and the demo in `site/dist/` (not committed), and `--serve` previews it |
 | `.github/workflows/site.yml` | deploys `site/` to GitHub Pages; run by hand, and by both release workflows as their last job |
 | `.github/workflows/tests.yml` | CI: pytest and the fresh install on Linux and Windows, the examples' canonical form, the extension's build and tests, the console's build, unit tests and Playwright suite |
 

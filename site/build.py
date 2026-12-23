@@ -33,6 +33,7 @@ FILES = [
     SITE / "demo.mp4",    # made from the README's GIF, see below
     SITE / "demo-poster.webp",
 ]
+FOLDERS = ["blog", "ai-child-safety"]    # the blog's list, and each post in a folder named for its address
 
 # The demo is the README's GIF as a video. To make both files again when the GIF changes, from the
 # repository's root:
@@ -50,7 +51,9 @@ def build() -> None:
     OUT.mkdir()
     for file in FILES:
         shutil.copyfile(file, OUT / file.name)
-    print(f"wrote {OUT} ({len(FILES)} files)")
+    for folder in FOLDERS:
+        shutil.copytree(SITE / folder, OUT / folder)
+    print(f"wrote {OUT} ({len(FILES)} files, {len(FOLDERS)} folders)")
 
 
 if __name__ == "__main__":
