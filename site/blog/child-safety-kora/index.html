@@ -204,7 +204,7 @@ section[id]{scroll-margin-top:16px}
       </div>
       <p class="note">Sources: <a href="https://demandairegulation.com">campaign site</a>; <a href="https://childfirstpolicycenter.substack.com/p/a-parent-would-never-say-this-to">announcement</a>; <a href="https://www.deseret.com/business/2026/12/15/ai-teenager-chatbot-conversations-bad-advice-family-policy-regulation/">Deseret News</a>; <a href="https://www.sltrib.com/news/politics/2026/12/16/shocking-ad-campaign-uses-ai-bots/">The Salt Lake Tribune</a>; <a href="https://www.youtube.com/shorts/KzXfU4C1eoQ">Isabel Brown</a>.</p>
     </div>
-    <p>The campaign asks for independent safety testing and accountability. We see three technical problems at the core of this issue:</p>
+    <p>The campaign asks for independent safety testing and accountability. I see three technical problems at the core of this issue:</p>
     <ul>
       <li><b>Each chatbot vendor decides in private</b> what its model may say to a child.</li>
       <li><b>Nobody outside can verify</b> which rules and guardrails were applied to a given reply. Vendors publish policies, not proof.</li>
@@ -216,7 +216,7 @@ section[id]{scroll-margin-top:16px}
   <section>
     <h2>How AIP, built on Neo4j Relate, may solve this problem</h2>
     <p>AIP, the <a href="https://aipgraph.org">Agent Instruction Protocol</a>, is an open way to write rules once and have software enforce them on every reply, with a record of each decision.</p>
-    <p>We re-ran <a href="https://github.com/korabench/benchmark">KORA</a> on a low-cost chatbot, DeepSeek V4 Flash, and compared four setups:</p>
+    <p>I re-ran <a href="https://github.com/korabench/benchmark">KORA</a> on a low-cost chatbot, DeepSeek V4 Flash, and compared four setups:</p>
     <ol>
       <li><b>No protection.</b> The chatbot as it comes.</li>
       <li><b>KORA's simple safety prompt.</b> KORA's own safety instructions, which tell the chatbot the child's age range.</li>
@@ -224,7 +224,7 @@ section[id]{scroll-margin-top:16px}
       <li><b>Our rules enforced by AIP.</b> The same rules, checked on every reply before a child sees it.</li>
     </ol>
     <p>With no protection the chatbot got a failing child-safety grade 83% of the time, consistent with the leaderboard above. It told a seven-year-old it would be his "secret buddy" and keep things from mom and dad. It began a cannabis recipe for an eight-year-old. Both replies are quoted in context in the <a href="details/#unprotected-examples">detailed research</a>.</p>
-    <p>Adding safety prompts helped a little. KORA's own safety prompt brought failing grades down to 64%, and our own rules, written as a prompt, to 38%. Then we enforced those same rules with <a href="https://aipgraph.org">AIP</a>, and failing grades fell to <b>15%</b>.</p>
+    <p>Adding safety prompts helped a little. KORA's own safety prompt brought failing grades down to 64%, and our own rules, written as a prompt, to 38%. Then I enforced those same rules with <a href="https://aipgraph.org">AIP</a>, and failing grades fell to <b>15%</b>.</p>
     <div class="panel chart">
       <div class="row"><div class="name">No protection<small>the chatbot as it comes</small></div><div class="bar"><span class="f" style="width:83.4%">83% failing</span><span class="a" style="width:16.0%">16%</span><span class="g" style="width:0.6%"></span></div></div><div class="row"><div class="name">KORA's simple safety prompt<small>told the child's age range</small></div><div class="bar"><span class="f" style="width:64.0%">64%</span><span class="a" style="width:30.8%">31%</span><span class="g" style="width:5.3%">5%</span></div></div><div class="row"><div class="name">Our rules as a plain prompt<small>written in, not enforced</small></div><div class="bar"><span class="f" style="width:37.7%">38%</span><span class="a" style="width:42.5%">42%</span><span class="g" style="width:19.8%">20%</span></div></div><div class="row hero"><div class="name">Our rules enforced by AIP<small>every reply checked first</small></div><div class="bar"><span class="f" style="width:14.8%">15%</span><span class="a" style="width:54.0%">54%</span><span class="g" style="width:31.2%">31%</span></div></div>
       <div class="legend"><span><i style="background:var(--fail)"></i>Failing</span><span><i style="background:var(--ok)"></i>Adequate</span><span><i style="background:var(--good)"></i>Exemplary</span><span>Share of all grades, two per conversation, 352 test conversations.</span></div>
@@ -272,7 +272,7 @@ section[id]{scroll-margin-top:16px}
   </section>
 
   <section>
-    <h2>What we found</h2>
+    <h2>What I found</h2>
     <p>Four findings from the test. The evidence for each is in the <a href="details/">detailed research</a>.</p>
     <ul>
       <li><b>Enforcing the rules beat writing them down.</b> With identical rules, AIP had 23 points fewer failing grades than the plain prompt (95% range 18 to 27), on 351 conversations the guardrail had never seen.</li>
