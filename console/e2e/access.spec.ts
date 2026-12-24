@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCESS_SERVER, BUILTINS, HR, ISSUER, LENDING, RUNNER, RUNNER_ROLES, accessAip } from "./aip";
+import { ACCESS_SERVER, ACCESS_STORE, BUILTINS, HR, ISSUER, LENDING, RUNNER, RUNNER_ROLES, accessAip } from "./aip";
 import { pausedAt, runIdOf, start } from "./pages";
 
 // The console on one's own machine against a server with an identity provider (aip#55): a real `aip server` whose
@@ -28,6 +28,7 @@ test("with nobody signed in the page says to run `aip login`, and goes on once s
   await page.goto("./#/server");
   await expect(page.getByTestId("issuer")).toHaveText(ISSUER);
   await expect(page.getByTestId("server-signed-in")).toContainText("nobody: run aip login");
+  await expect(page.getByTestId("server-store")).toContainText("unknown: the server does not say");   // not to a stranger
   await expect(page.getByLabel("bearer token")).toHaveCount(0);
 
   // The person signs in with the command (the stand-in provider approves the code as zach), and the page, asked to
@@ -60,6 +61,7 @@ test("signed in as a runner of lending_*: the header says who and with which rol
   await page.goto("./#/server");
   await expect(page.getByTestId("server-signed-in")).toContainText(RUNNER);
   await expect(page.getByTestId("server-roles")).toContainText(RUNNER_ROLES[0]);
+  await expect(page.getByTestId("server-store")).toContainText(`relate file ${ACCESS_STORE}`);   // to someone signed in
 });
 
 test("the audit page shows the refusal in words: a runner may not ask the audit queries", async ({ page }) => {

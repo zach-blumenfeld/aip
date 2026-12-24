@@ -21,7 +21,8 @@ here and nowhere else:
                                           (for both, `name` is a name or a pattern such as `lending_*`, and the header
                                           `X-AIP-Covered` lists the procedures answered about when the caller's roles
                                           left out some of what was asked)
-    GET  /health                          what the server is; how the local server is told from anything else on its port
+    GET  /health                          what the server is; how the local server is told from anything else on its port;
+                                          and, to a caller who may read, where its store is (`store`), which `aip config` prints
 
 When the client points at `local` (`aip config server local`), nothing has to be running: a
 request that finds no server starts one and is sent again (`aip.client.local`, the `starter`).
@@ -229,7 +230,16 @@ class Server:
                 int(headers.get("X-AIP-Procedures", 0)), covered_of(response))
 
     def health(self) -> JSON:
+        """What the server says of itself. Asked with the caller's token or pass, since a server
+        tells one who may read where its store is (`store`)."""
         return self.get("/health")
+
+    def within(self, seconds: float) -> "Server":
+        """This server, waiting at most `seconds` for an answer from here on, for a caller that
+        will not wait (`aip config`). An injected session keeps its own timing."""
+        if hasattr(self._session, "timeout"):
+            self._session.timeout = seconds
+        return self
 
 
 def connect(url: str, token: str | None = None, session: Any = None, local: bool = False, sign_in: bool = True) -> Server:

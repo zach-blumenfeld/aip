@@ -92,7 +92,7 @@ unless forced (`aip run name@rev --force`). Publishing its bundle again brings i
 | `GET /audit/{query}?name=&agent=&session=&user=&draft=&window=&limit=&repeats=&key=` | one query's rows (section 4). `name` is a procedure's name or a pattern, in which `*` stands for any run of characters (`lending_*`). On a server with an identity provider, `X-AIP-Covered` lists the procedure names the answer covers when the caller's roles left out some of what was asked (section 4) |
 | `GET /export/runs?name=&since=&agent=&session=&user=&draft=` | one Relate file holding the runs that match and the procedures they ran (`aip export runs`); `X-AIP-Runs`, `X-AIP-Procedures` and `X-AIP-Bundles` count them (a procedure's revisions and drafts are a bundle each); 404 when no run matches. `name` is a name or a pattern, and `X-AIP-Covered` is sent, as for an audit query |
 | `GET /whoami` | who the server takes the caller for and what they may do: `{"user", "user_id", "roles", "scopes"}`. On a server with an identity provider, the name and the id from the pass and the caller's AIP roles (those starting `aip:`, after `roles_claim` and the `[access.roles]` map are applied), which is how the console shows who is signed in without reading the pass itself; `scopes` is null there, since roles decide. With tokens, `user` is the token's name or null, `user_id` and `roles` are null, and `scopes` is what the token allows, sorted: `["publish", "read", "run"]` for a named or the shared token, `["read"]` for the read-only one, which is how the hosted console's header says what a token allows. An open server answers nulls for the first three and all three scopes |
-| `GET /health` | `{"aip", "language", "backend", "local"}`, with no token: how a client tells an aip server from whatever else answers on a port. A local server (section 6) adds its `pid`, and a server with an identity provider adds `access`, `{"issuer", "client_id"}`: where a client signs in, and as which application |
+| `GET /health` | `{"aip", "language", "backend", "local"}`, with no token: how a client tells an aip server from whatever else answers on a port. A local server (section 6) adds its `pid`, and a server with an identity provider adds `access`, `{"issuer", "client_id"}`: where a client signs in, and as which application. To a caller who may read here it also says `store`, where the catalog and the runs are kept: the Relate file's absolute path (`/home/you/.local/share/aip/server/store.rl`), or for the Neo4j backend the address and, when it is not `neo4j`, the database (`bolt://127.0.0.1:7687`, `neo4j+s://xxxxxxxx.databases.neo4j.io, database lending`), never the user or the password. Who may read: anyone on an open server; with tokens, a token with the `read` scope, or a loopback caller unless `--no-localhost`; with an identity provider, anyone with a valid pass. Any other caller gets the answer without `store` and no error, so a bad token is never a 401 here. `aip config` and the console's Server page show it |
 
 **An upload is read as a bundle is read anywhere** (`aip.compiler.read_bundle`): every file's
 bytes against its hash, the source and files against the bundle id, and the stored graph against
@@ -166,7 +166,7 @@ cannot work without `assist`. The scopes of a token are not looked at here.
 
 | Call | What it needs |
 |---|---|
-| `GET /health` | nothing |
+| `GET /health` | nothing; `store` is in the answer only for a caller with a pass |
 | `GET /whoami` | a pass |
 | `GET /catalog`, `GET /catalog/search`, `GET /bundles` | a pass. The list holds what the caller may run or audit, all of it for `aip:publish`, and always the built-ins |
 | `GET /catalog/{ref}`, its `.rl`, `GET /catalog/{ref}/graph` | run or audit on the name, or `aip:publish`, or a built-in |
@@ -293,7 +293,8 @@ aip server --backend neo4j --uri bolt://127.0.0.1:7687 --user neo4j --password <
 ```
 
 The server runs its Neo4j adapter, since Bolt is what that speaks, so `GET /health` says
-`backend: neo4j`; the store is still the one `.rl` file, and a store the Relate backend wrote
+`backend: neo4j` and its `store` is the Bolt address (`aip config`: `store:  neo4j at
+bolt://127.0.0.1:7687`), not the file's path; the store is still the one `.rl` file, and a store the Relate backend wrote
 opens this way unchanged. Anything else connects to the same `bolt://127.0.0.1:7687` with the
 same credentials and may read and write, so treat it as you would the server's own database.
 `relate serve` binds loopback and has no TLS: keep it there. The suite passes this way
@@ -422,7 +423,12 @@ opens by default.
 `--local` means loopback only, the Relate backend, no token, and no config file or `.env` read,
 so it is the same server whichever directory the client stood in. The port is not 8000, where
 `aip server` listens by default, so a server started by hand and the local one do not collide;
-they do share the default store file, which one process holds at a time. A client tells its
+they do share the default store file, which one process holds at a time: started with no
+`--path`, `aip server` opens the file the local server opens, so it shows the same catalog and
+the same runs, and whichever of the two starts second is refused with a sentence that names the
+file and says another process holds it. `aip config` says which file or database the configured
+server is on (`store:`, from the server's `GET /health`; for the local server when it is not
+running, the file it will open, and nothing is started to say so). A client tells its
 server from anything else on the port by `GET /health`, and reports what it found when it is not
 one. A run never fails because of this: when the local server cannot be started (a broken
 install, the port is taken, another process holds the store), the stop is

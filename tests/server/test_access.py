@@ -272,7 +272,70 @@ def test_health_says_where_to_sign_in_only_on_such_a_server(backend, provider):
     assert named.request("GET", "/health").json()["access"] == {"issuer": ISSUER, "client_id": "aip-cli"}
 
     for other in (Served(backend), Served(backend, token_names={"secret": "zach"})):
-        assert set(other.request("GET", "/health").json()) == {"aip", "language", "backend", "local"}, "an open server and one with tokens say nothing"
+        assert set(other.request("GET", "/health").json()) - {"store"} == {"aip", "language", "backend", "local"}, "an open server and one with tokens say nothing"
+
+
+def test_health_says_where_the_store_is_to_a_caller_who_may_read(backend, provider):
+    """`store` of `GET /health`: for whoever would pass the read check, in each of the three
+    states, and for nobody else. A stranger gets the answer they always got, and no error."""
+    from fastapi.testclient import TestClient
+
+    from aip.server.app import READ, Token
+
+    rest = {"aip", "language", "backend", "local"}
+    where = backend.location
+    assert where and (where == ":memory:" if backend.kind == "relate" else "://" in where and "@" not in where)
+
+    health = Served(backend).request("GET", "/health")                           # open: anyone may read
+    assert health.status_code == 200 and set(health.json()) == rest | {"store"} and health.json()["store"] == where
+
+    tokens = Served(backend, token_names={"secret": "zach"}, tokens={"reader": Token(frozenset({READ})), "writer": Token(frozenset({"run"}))})
+    for bearer, told in (("secret", True), ("reader", True), ("writer", False), ("wrong", False), (None, False)):
+        health = tokens.request("GET", "/health", headers={"Authorization": f"Bearer {bearer}"} if bearer else {})
+        assert health.status_code == 200, f"{bearer}: health refuses nobody"
+        assert set(health.json()) == (rest | {"store"} if told else rest), bearer
+    assert tokens.request("GET", "/health", headers=provider.headers()).json().get("store") is None, "a pass is not a token"
+    loopback = Served(backend, token_names={"secret": "zach"})                   # a loopback caller needs no token there
+    loopback.http = TestClient(loopback.app, client=("127.0.0.1", 50000))
+    assert loopback.request("GET", "/health").json()["store"] == where
+    closed = Served(backend, token_names={"secret": "zach"}, localhost_open=False)
+    closed.http = TestClient(closed.app, client=("127.0.0.1", 50000))
+    assert "store" not in closed.request("GET", "/health").json(), "--no-localhost: loopback needs the token too"
+
+    with_provider = Served(backend, access=provider.verifier())
+    signed_in = with_provider.request("GET", "/health", headers=provider.headers("ana", []))
+    assert signed_in.status_code == 200 and signed_in.json()["store"] == where, "anyone signed in, whatever their roles"
+    assert set(signed_in.json()) == rest | {"access", "store"}
+    for headers in ({}, {"Authorization": "Bearer secret"}, provider.headers("ana", ["aip:publish"], expires_in=-60)):
+        stranger = with_provider.request("GET", "/health", headers=headers)
+        assert stranger.status_code == 200 and set(stranger.json()) == rest | {"access"}, headers
+    loopback = Served(backend, access=provider.verifier())
+    loopback.http = TestClient(loopback.app, client=("127.0.0.1", 50000))
+    assert "store" not in loopback.request("GET", "/health").json(), "loopback callers need a pass too"
+
+
+def test_where_a_store_is_never_names_the_user_or_the_password(tmp_path):
+    from aip.server.backends import described
+    from aip.server.backends.neo4j import Connection
+    from aip.server.backends.relate import RelateBackend
+
+    def where(uri: str, database: str = "neo4j") -> str:
+        return Connection(uri=uri, user="neo4j-user", password="s3cret-pw", database=database).location
+
+    assert where("bolt://127.0.0.1:7695") == "bolt://127.0.0.1:7695"
+    assert where("neo4j+s://abcd1234.databases.neo4j.io") == "neo4j+s://abcd1234.databases.neo4j.io"
+    assert where("neo4j://db.example.com:7687", "lending") == "neo4j://db.example.com:7687, database lending"
+    assert where("bolt://[::1]:7687") == "bolt://[::1]:7687"
+    for uri in ("bolt://ana:hunter2@db.example.com:7687", "neo4j+s://ana:hun@ter2@db.example.com:7687/x?policy=eu",
+                "bolt://ana:hun/ter2@db.example.com:7687#frag", "bolt://ana@db.example.com:7687"):
+        said = where(uri, "lending")
+        assert said == f"{uri.partition('://')[0]}://db.example.com:7687, database lending", uri
+        assert not any(secret in said for secret in ("ana", "hun", "ter2", "neo4j-user", "s3cret-pw", "@")), said
+    assert described("neo4j", where("bolt://ana:hunter2@127.0.0.1:7695")) == "neo4j at bolt://127.0.0.1:7695"
+
+    with RelateBackend(tmp_path / "store.rl") as relate:
+        assert relate.location == str(tmp_path / "store.rl") and described("relate", relate.location) == f"relate file {tmp_path / 'store.rl'}"
+    assert described("relate", ":memory:") == "relate, in memory"
 
 
 def test_a_token_is_not_a_pass_and_a_pass_is_not_a_token(backend, provider):

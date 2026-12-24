@@ -629,6 +629,86 @@ def test_every_cli_command_calls_the_sdk(served, fake, tmp_path, monkeypatch):
     assert code == 2 and err == "aip: `aip governance` is `aip audit` since 0.9\n"
 
 
+def _store_line(out: str) -> str | None:
+    lines = [line for line in out.splitlines() if line.startswith("store:")]
+    assert len(lines) <= 1, out
+    return lines[0] if lines else None
+
+
+def test_config_says_where_the_servers_store_is(server_state, tmp_path):
+    """`aip config` asks the configured server where it keeps the catalog and the runs, with the
+    configured token or sign-in, in each state a server can be in."""
+    from aip.client import config
+    from aip.client.server import configured
+    from aip.server.backends.relate import RelateBackend
+
+    path = tmp_path / "team" / "store.rl"
+    path.parent.mkdir()
+    server = serve(server_state, backend=RelateBackend(path))
+    try:
+        config.configure(server="http://aip.test", token=server.token)
+        with mock.patch("aip.client.cli._server", side_effect=lambda: configured(session=server)):
+            code, out, err = _call("config")
+            assert (code, err) == (0, "") and _store_line(out) == f"store:  relate file {path}"
+            assert out.index("server: http://aip.test") < out.index("store:") < out.index("decision model:")
+            assert ("GET", "/health") in server.requests
+            if server_state == "open":
+                return
+            config.configure(token="")                                           # a stranger there: no token, no pass
+            code, out, err = _call("config")
+            assert (code, err) == (0, ""), "not knowing is a line, never a failure"
+            assert _store_line(out) == ("store:  unknown: the server does not say (it is older than aip 0.10.0, or this client's "
+                                        "token or sign-in may not read there)")
+            assert str(path) not in out
+    finally:
+        server.close()
+
+
+def test_config_says_so_when_the_server_does_not_answer_or_does_not_say(monkeypatch):
+    from aip.client import config
+    from aip.client.server import configured
+
+    config.configure(server="http://aip.test")
+    with mock.patch("aip.client.cli._server", side_effect=lambda: configured(session=DownSession())):
+        code, out, err = _call("config")
+    assert (code, err) == (0, "") and _store_line(out) == "store:  unknown: http://aip.test is not answering"
+    assert "decision model: none" in out and "batch: 10" in out, "the rest of the settings are printed all the same"
+
+    class Reply:
+        def __init__(self, status: int, body: object):
+            self.status_code, self.body, self.text = status, body, str(body)
+
+        def json(self):
+            if self.body is None:
+                raise ValueError("not JSON")
+            return self.body
+
+    class Answers:
+        """A session whose server answers `GET /health` with one reply."""
+        def __init__(self, reply: Reply):
+            self.reply = reply
+
+        def request(self, method, path, **kwargs):
+            assert (method, path) == ("GET", "/health")
+            return self.reply
+
+    older = {"aip": "0.9.2", "language": "0.9", "backend": "relate", "local": False}       # what 0.9 answers
+    unknown = "store:  unknown: the server does not say (it is older than aip 0.10.0, or this client's token or sign-in may not read there)"
+    for reply, line in ((Reply(200, older), unknown),
+                        (Reply(200, {**older, "backend": "neo4j", "store": "bolt://127.0.0.1:7695"}), "store:  neo4j at bolt://127.0.0.1:7695"),
+                        (Reply(200, {**older, "backend": "neo4j", "store": "neo4j+s://x.databases.neo4j.io, database lending"}),
+                         "store:  neo4j at neo4j+s://x.databases.neo4j.io, database lending"),
+                        (Reply(200, None), "store:  unknown: what answers at http://aip.test is not an aip server"),
+                        (Reply(200, {"status": "ok"}), "store:  unknown: what answers at http://aip.test is not an aip server"),
+                        (Reply(404, None), "store:  unknown: what answers at http://aip.test is not an aip server (HTTP 404: None)")):
+        with mock.patch("aip.client.cli._server", side_effect=lambda: configured(session=Answers(reply))):
+            code, out, err = _call("config")
+        assert (code, err) == (0, "") and _store_line(out) == line, reply.body
+
+    code, out, _ = _call("config", "server", "none")
+    assert code == 0 and _store_line(out) is None, "no server, no store"
+
+
 def test_config_writes_and_reads_the_file(monkeypatch):
     code, out, _ = _call("config", "--server", "http://example.test/", "--token", "t", "--decision-model-key", "k", "--batch", "3")
     assert code == 0 and "wrote" in out and "key: set" in out and "k" not in out.split("key:")[1].split()[0:1][0] if False else True
@@ -660,7 +740,8 @@ def test_config_writes_and_reads_the_file(monkeypatch):
     s = aip.settings()
     assert code == 0 and (s.server, s.local) == (local.url(), True) and json.loads(s.path.read_text()) == {"server": "local"}
     assert local.store_path().name == "store.rl", "S3: the store is one Relate file"
-    assert f"server: local  {local.url()}, started when a command needs it; its store is {local.store_path()}" in out and "token:" not in out
+    assert f"server: local  {local.url()}, started when a command needs it  (from " in out and "token:" not in out
+    assert f"store:  relate file {local.store_path()}  (the local server is not running; it opens this file when a command starts it)\n" in out
     code, out, _ = _call("config", "server", "https://aip.example.com/", "--token", "t")
     s = aip.settings()
     assert (s.server, s.local, s.token) == ("https://aip.example.com", False, "t") and "token:  set" in out

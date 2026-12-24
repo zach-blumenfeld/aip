@@ -16,6 +16,7 @@ Bolt beside the server, Relate serves the file and the server connects as a clie
 
 from __future__ import annotations
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable, TypeVar
@@ -138,6 +139,11 @@ class RelateBackend:
         self.graph = RelateGraph(default_path() if path is None else path)
         self.path = self.graph.path
         self.store = Store(self.graph)
+
+    @property
+    def location(self) -> str:
+        """Where the store is, as `GET /health` says it (`store`): the file's absolute path, or `:memory:`."""
+        return self.path if self.path == ":memory:" else os.path.abspath(self.path)
 
     def close(self) -> None:
         self.store.close()

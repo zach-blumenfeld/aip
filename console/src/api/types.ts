@@ -276,6 +276,21 @@ export interface RunRecord {
   recorded?: boolean;
 }
 
+// ------------------------------------------------------------------ health
+
+/** `GET /health`: what the server is. `store` is where it keeps its catalog and its runs, the Relate file's path or
+ *  the Neo4j address, which it says only to a caller who may read there (aip 0.10.0); `pid` on a local server,
+ *  `access` on one with an identity provider. */
+export interface Health {
+  aip: string;
+  language: string;
+  backend: string | null;
+  local: boolean;
+  store?: string;
+  pid?: number;
+  access?: { issuer: string; client_id: string | null };
+}
+
 // ------------------------------------------------------------------ audit
 
 /** One query of `GET /audit` (`builtin` is always true: a server answers no others). `needs` names parameters it cannot run without. */

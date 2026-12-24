@@ -23,6 +23,8 @@ from aip.server.store import JSON, Store
 
 T = TypeVar("T")
 
+DEFAULT_DATABASE = "neo4j"
+
 
 @dataclass
 class Connection:
@@ -30,7 +32,21 @@ class Connection:
     uri: str = field(default_factory=lambda: os.environ.get("NEO4J_URI", "neo4j://localhost:7687"))
     user: str = field(default_factory=lambda: os.environ.get("NEO4J_USERNAME", "neo4j"))
     password: str = field(default_factory=lambda: os.environ.get("NEO4J_PASSWORD", ""))
-    database: str = field(default_factory=lambda: os.environ.get("NEO4J_DATABASE", "neo4j"))
+    database: str = field(default_factory=lambda: os.environ.get("NEO4J_DATABASE", DEFAULT_DATABASE))
+
+    @property
+    def location(self) -> str:
+        """Where the database is, as `GET /health` says it (`store`): the scheme, the host and the
+        port of the URI, and the database's name when it is not Neo4j's default. Never the user
+        or the password, in the URI or beside it, nor anything after the host."""
+        scheme, found, rest = self.uri.strip().partition("://")
+        if not found:
+            scheme, rest = "", scheme
+        host = rest.rpartition("@")[2]               # first, whatever the user and the password hold
+        for end in "/?#":
+            host = host.partition(end)[0]
+        address = f"{scheme}://{host}" if scheme else host
+        return address if not self.database or self.database == DEFAULT_DATABASE else f"{address}, database {self.database}"
 
     def driver(self):
         try:
@@ -104,6 +120,10 @@ class Neo4jBackend:
         except BaseException:
             driver.close()
             raise
+
+    @property
+    def location(self) -> str:
+        return self.conn.location
 
     def close(self) -> None:
         self.store.close()

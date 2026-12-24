@@ -108,6 +108,30 @@ def test_a_run_starts_the_local_server_and_is_recorded_as_a_draft(machine):
     assert code == 0 and paused["run_id"] in out and local.health()["pid"] != about["pid"]
 
 
+def test_config_says_where_the_local_servers_store_is_and_starts_nothing(machine):
+    store = machine / "data" / "store.rl"
+    waiting = f"store:  relate file {store}  (the local server is not running; it opens this file when a command starts it)\n"
+    code, out, err = call("config", "server", "local")
+    assert (code, err) == (0, "") and waiting in out
+    code, out, err = call("config")
+    assert (code, err) == (0, "") and waiting in out
+    assert local.health() is None, "asking where the store is started no server"
+    with socket.socket() as probe:
+        assert probe.connect_ex((local.HOST, local.port())) != 0, "nothing listens on its port"
+    assert not (machine / "data").exists(), "and nothing was written where its store will be"
+
+    local.ensure()
+    code, out, err = call("config")
+    assert (code, err) == (0, "") and f"store:  relate file {store}\n" in out and "not running" not in out
+    assert store.is_file()
+
+    # a second server on the file the local one holds: the refusal names the file and says who holds it
+    code, _, err = call("server", "--path", str(store), "--port", str(free_port()))
+    assert code == 1 and err.startswith(f"aip server: cannot open the store at {store}: another process holds that file, and one "
+                                        "process holds a Relate file at a time (storage locked")
+    assert "`aip config server local`" in err and "`aip server --local --stop`" in err and "--path" in err
+
+
 def test_the_local_server_stops_when_idle_and_the_next_call_starts_it_again(machine, monkeypatch):
     monkeypatch.setenv("AIP_LOCAL_IDLE", "1")
     client = aip.Client("local", agent="tests")

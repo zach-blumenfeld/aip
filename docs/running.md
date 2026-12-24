@@ -57,6 +57,30 @@ forgets them all. Keys are never printed. `aip config server local` records runs
 machine with nothing to start: the first command that needs a server starts one on the loopback
 interface and it stops when idle ([`docs/server-design.md`](server-design.md), The local server).
 
+With a server configured, the line under `server:` says where that server keeps the catalog and
+the runs, as the server itself says:
+
+```
+$ aip config server local
+wrote /home/you/.config/aip/config.json
+server: local  http://127.0.0.1:8247, started when a command needs it  (from /home/you/.config/aip/config.json)
+store:  relate file /home/you/.local/share/aip/server/store.rl  (the local server is not running; it opens this file when a command starts it)
+```
+
+Once a command has started the local server the line is `store:  relate file <path>`; for a
+server on Neo4j, or on a Relate file served over Bolt, it is `store:  neo4j at
+bolt://127.0.0.1:7687`, the address without the user or the password. `aip config` never starts
+the local server to print it. When the server does not answer the line is `store:  unknown:
+<url> is not answering`, and when it answers without saying, because it is older than 0.10.0 or
+your token or sign-in may not read there, `store:  unknown: the server does not say (...)`; the
+command succeeds either way, after two seconds at most.
+
+The local server and an `aip server` started by hand with no `--path` open the same file,
+`~/.local/share/aip/server/store.rl`, so they show the same procedures and the same runs. One
+process holds a Relate file at a time: whichever starts second is refused, in a sentence that
+names the file. Give a server a file of its own with `aip server --path FILE`, and move the
+local server's with `AIP_LOCAL_DATA`; `aip config` shows which file the configured server is on.
+
 **Signing in.** A server elsewhere is open, takes a token (`aip config server URL --token T`), or
 uses an identity provider, a separate system that holds its users and their roles. On the last
 kind a call with no sign-in is refused with `this server uses an identity provider; run

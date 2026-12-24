@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { AGENT, BILLING, DRAFT_DIR, DYNAMIC, FIXED, TRIAGE, run } from "./aip";
+import { AGENT, BILLING, DRAFT_DIR, DYNAMIC, FIXED, SERVER, STORE, TRIAGE, run } from "./aip";
 
 // The catalog: what is published, searchable by what a procedure does; drafts are kept out of it.
 
@@ -43,4 +43,12 @@ test("a draft is not in the catalog; the toggle lists it apart, with its runs", 
   await expect(page).toHaveURL(new RegExp(`#/runs\\?name=${AGENT}&draft=true$`));
   await expect(page.locator('[data-testid="run-row"][data-draft="true"]').first()).toBeVisible();
   await expect(page.locator('[data-testid="run-row"][data-draft="false"]')).toHaveCount(0);
+});
+
+test("the server's page says which server and where it keeps its catalog and runs", async ({ page }) => {
+  await page.goto("./#/server");
+  await expect(page.getByTestId("server-url")).toHaveText(SERVER);
+  // An open server tells anyone: the Relate file `aip server --path` was started on, in `aip config`'s words.
+  await expect(page.getByTestId("server-store")).toContainText(`relate file ${STORE}`);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

@@ -245,7 +245,9 @@ def test_config_shows_who_is_signed_in_and_never_the_pass(served, provider):
     saved = kept()
     assert code == 0 and "signed in: zach  (`aip logout` signs out)\n" in out
     assert saved["pass"] not in out and saved["renewal"] not in out
-    assert out.replace("signed in: zach  (`aip logout` signs out)\n", "") == before
+    told, untold = "store:  relate, in memory\n", [line + "\n" for line in before.splitlines() if line.startswith("store:  unknown: ")]
+    assert told in out and len(untold) == 1, "the server says where its store is to someone signed in, and not before"
+    assert out.replace("signed in: zach  (`aip logout` signs out)\n", "").replace(told, untold[0]) == before
     s = aip.settings()
     assert (s.signed_in, s.user, s.service_account) == (True, "zach", None)
     assert saved["pass"] not in repr(s) and saved["renewal"] not in repr(s)
@@ -277,7 +279,7 @@ def test_a_pass_goes_only_to_the_server_it_was_issued_for(served, provider):
     with mock.patch("aip.client.cli._server", side_effect=lambda: configured(session=Elsewhere())):
         assert aip_("list")[0] == 1
         code, out, _ = aip_("config")
-    assert sent == [{}] and "signed in" not in out, "nothing is sent to a server at another address"
+    assert sent == [{}, {}] and "signed in" not in out, "nothing is sent to a server at another address: not by `list`, not by `config`"
     config.configure(server=URL)
     assert kept() == saved and aip_("list")[0] == 0, "and pointing back uses the sign-in again"
 

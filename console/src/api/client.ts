@@ -3,7 +3,7 @@ import { BrowserSignIn } from "./browser.ts";
 import { SignIn } from "./signin.ts";
 import { TOKEN_KEY, TokenSignIn } from "./token.ts";
 import type {
-  ApiErrorBody, AuditRow, BundleFile, BundleGraph, BundleRow, CatalogEntry, Description, NamedQuery, RunRecord, RunSummary, SearchHit,
+  ApiErrorBody, AuditRow, BundleFile, BundleGraph, BundleRow, CatalogEntry, Description, Health, NamedQuery, RunRecord, RunSummary, SearchHit,
 } from "./types";
 
 /** The server the console was started for (`aip-console --server URL`, else `aip config`); the page calls it
@@ -165,6 +165,8 @@ export interface AuditFilter extends RunFilter {
 const enc = encodeURIComponent;
 
 export const api = {
+  /** What the server is; sent with the page's token or pass, since it says where its store is to a caller who may read. */
+  health: () => request<Health>("/health"),
   catalog: () => request<CatalogEntry[]>("/catalog"),
   search: (q: string, limit = 20) => request<SearchHit[]>(`/catalog/search${query({ q, limit })}`),
   /** `ref` is a name, `name@rev`, or `name@latest`. */

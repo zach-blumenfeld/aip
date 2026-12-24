@@ -34,7 +34,9 @@ stopped. So the API is the contract `aip.client.server` lists, and nothing else:
 - **health**: `GET /health`, with no token: `{"aip", "language", "backend", "local"}`, which is
   how a client tells an aip server from whatever else answers on a port (a local server adds its
   `pid`, and a server with an identity provider adds `access`: `{"issuer", "client_id"}`, which is
-  all `aip login` needs to know).
+  all `aip login` needs to know). To a caller who may read here it also says `store`, where the
+  catalog and the runs are kept: the Relate file's path, or the Neo4j address and never its user
+  or password. A caller with no token or pass, or a bad one, gets the rest and no error.
 - **whoami**: `GET /whoami`: who the server takes the caller for and what they may do,
   `{"user", "user_id", "roles", "scopes"}`. On a server with an identity provider that is what
   it read from the pass: the name, the id, and the AIP roles after `[access] roles_claim` and
@@ -368,6 +370,14 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
                 raise ApiError(403, "forbidden", f"this call needs the {scope!r} scope")
         return Depends(check)
 
+    def reads(request: Request) -> bool:
+        """Whether the caller would pass `require(READ)`, asked without refusing anyone: `GET
+        /health` answers every caller, and tells this much more to one who may read."""
+        try:
+            return caller_of(request) is not None or READ in token_of(request).scopes
+        except (ApiError, AccessError):
+            return False
+
     def seen(request: Request, rows: list[JSON]) -> list[JSON]:
         """The rows of a list (each with a `name`) the caller may see; all of them on a server
         with no identity provider."""
@@ -389,7 +399,7 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
     # ------------------------------------------------------------------- health
 
     @app.get("/health")
-    def health() -> JSON:
+    def health(request: Request) -> JSON:
         from importlib.metadata import version
 
         from aip.compiler import LANGUAGE_VERSION
@@ -400,6 +410,9 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
             about["pid"] = os.getpid()
         if verifier is not None:                     # where a client signs in, and as which application
             about["access"] = verifier.access.about()
+        location = getattr(backend, "location", None)
+        if location and reads(request):              # where the catalog and the runs are kept: not for a stranger
+            about["store"] = location
         return about
 
     @app.get("/whoami", dependencies=[require(READ)])

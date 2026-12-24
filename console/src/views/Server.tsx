@@ -1,13 +1,18 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, describe, serverUrl, setToken, signIn, token, tokenSignIn } from "../api/client";
 import { HOSTED_CONFIG, NEEDS_LAUNCHER, consoleConfig } from "../api/console";
+import { STORE_UNSAID, storeText } from "../api/store.ts";
 import { allowsText } from "../api/token.ts";
+import type { Health } from "../api/types";
 import { inCode } from "./SignIn";
 
 /** The server this console was started for, and the bearer token this browser sends it (never beyond the
  *  session, so it lives in sessionStorage). The server itself is fixed by `aip-console --server URL` (or
  *  `aip config`), since the runs the console starts are recorded on it too. A server with an identity provider
  *  takes no token: the page shows who is signed in with the `aip` command, and their AIP roles.
+ *
+ *  Under the server is its store, where it keeps the catalog and the runs: the Relate file or the Neo4j address its
+ *  `GET /health` names to a caller who may read there, asked again when the token or the sign-in changes.
  *
  *  On a hosted page (aip#35) the server is the one its `console.json` names, nothing runs, and the token is the one
  *  the person signed in with on the sign-in screen: whose it is, what it allows, and the way out. On a server with
@@ -19,11 +24,21 @@ export function Server() {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const config = consoleConfig();
+  // undefined: asking; a string: why the server gave no answer
+  const [health, setHealth] = useState<Health | string | undefined>(undefined);
+  const [asked, setAsked] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    api.health().then((h) => { if (current) setHealth(h); }, (e) => { if (current) setHealth(describe(e)); });
+    return () => { current = false; };
+  }, [asked, signedIn.pass, withToken.status]);
 
   const save = async () => {
     setError(null);
     setNote(null);
     setToken(bearer || null);
+    setAsked((n) => n + 1);
     try {
       const all = await api.catalog();
       setNote(`Saved. The catalog at ${serverUrl()} has ${all.length} ${all.length === 1 ? "procedure" : "procedures"}.`);
@@ -46,6 +61,14 @@ export function Server() {
               ? <>the local server: <code>aip</code> starts it on this machine when a command needs it, and it stops when idle</>
               : <>from <code>aip-console --server</code>, else <code>aip config</code>; the page calls it directly</>}
           </span>
+        </dd>
+        <dt>store</dt>
+        <dd data-testid="server-store">
+          {health === undefined ? <span className="muted">asking the server</span>
+            : typeof health === "string" ? <span className="muted">unknown: {health}</span>
+            : storeText(health) === null ? <span className="muted">unknown: {STORE_UNSAID}</span>
+            : <><code>{storeText(health)}</code>{" "}
+                <span className="muted small">where the server keeps its catalog and its runs, as it says</span></>}
         </dd>
         {config.hosted
           ? <><dt>runs</dt><dd data-testid="server-read-only">none from this page, which reads: {inCode(NEEDS_LAUNCHER)}{" "}
@@ -103,7 +126,7 @@ export function Server() {
         </label>
         <div className="actions">
           <button type="submit">Save</button>
-          <button type="button" onClick={() => { setBearer(""); setToken(null); setNote("Cleared."); }}>Clear</button>
+          <button type="button" onClick={() => { setBearer(""); setToken(null); setAsked((n) => n + 1); setNote("Cleared."); }}>Clear</button>
         </div>
       </form>}
       {note && <p className="muted" data-testid="server-note">{note}</p>}

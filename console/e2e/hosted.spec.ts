@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  ACCESS_SERVER, AGENT, BUILTINS, CHANGED_FILE, HOSTED_PAGE, HOSTED_READ_TOKEN, HOSTED_SERVER, HOSTED_TOKEN, HOSTED_USER, HOSTED_WORKDIR, HR, ISSUER,
+  ACCESS_SERVER, ACCESS_STORE, AGENT, BUILTINS, CHANGED_FILE, HOSTED_PAGE, HOSTED_READ_TOKEN, HOSTED_SERVER, HOSTED_STORE, HOSTED_TOKEN, HOSTED_USER, HOSTED_WORKDIR, HR, ISSUER,
   LENDING, NEW_LINE, OLD_LINE, READER, READER_ROLES, REVISED, REVISED_FILE, REVISED_NEW_LINE, REVISED_OLD_LINE, RUNNER, SERVER, SHORT,
   SHORT_LIFETIME, hostedAip, runnerAip,
 } from "./aip";
@@ -228,6 +228,7 @@ test("each read page opens: catalog, procedure and graph, source, diff, history,
   // The server's page: which server, that nothing runs from here, and the token in words; no token box.
   await page.goto("./#/server");
   await expect(page.getByTestId("server-url")).toHaveText(HOSTED_SERVER);
+  await expect(page.getByTestId("server-store")).toContainText(`relate file ${HOSTED_STORE}`);   // the read-only token may read
   await expect(page.getByTestId("server-read-only")).toContainText("Run and the Studio need aip-console on your own machine");
   await expect(page.getByTestId("server-allows")).toHaveText("read only");
   await expect(page.getByLabel("bearer token")).toHaveCount(0);
@@ -407,6 +408,7 @@ test.describe("a server with an identity provider", () => {
     // The server's page: which server, that nothing runs from here, the identity provider, who and with which roles.
     await page.goto("./#/server");
     await expect(page.getByTestId("server-url")).toHaveText(ACCESS_SERVER);
+    await expect(page.getByTestId("server-store")).toContainText(`relate file ${ACCESS_STORE}`);
     await expect(page.getByTestId("server-read-only")).toContainText("Run and the Studio need aip-console on your own machine");
     await expect(page.getByTestId("issuer")).toHaveText(ISSUER);
     await expect(page.getByTestId("issuer-note")).toContainText("this page signed you in there");

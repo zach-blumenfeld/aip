@@ -640,6 +640,57 @@ SCRIPT_TIMEOUT_HELP = ("seconds one script may run, wherever a script runs: run,
                        "AIP_SCRIPT_TIMEOUT overrides it")
 
 
+STORE_WAIT = 2.0           # seconds `aip config` waits for the server to say where its store is
+
+
+def _store_line(s) -> str | None:
+    """The `store:` line of `aip config`: where the configured server keeps its catalog and its
+    runs, as the server says (`store` of `GET /health`, asked with the configured token or
+    sign-in). None with no server. It never starts the local server: when that one is not
+    running, the file it will open. A server that does not answer, or does not say, is a line
+    too, never a failure."""
+    from aip.client.server import ServerError
+    from aip.errors import AipError
+    from aip.server.backends import described
+
+    server = _server() if s.server else None
+    if server is None:
+        return None
+    server.starter = None                            # the local server is not started to print a line
+    try:
+        about = server.within(STORE_WAIT).health()
+    except ServerError as exc:
+        if exc.status != 0:
+            return f"store:  unknown: what answers at {server.url} is not an aip server ({exc.message})"
+        if s.local:
+            from aip.client import local
+
+            return (f"store:  {described('relate', str(local.store_path()))}  (the local server is not running; "
+                    "it opens this file when a command starts it)")
+        return f"store:  unknown: {server.url} is not answering"
+    except AipError as exc:                          # the sign-in could not give a pass
+        return f"store:  unknown: {exc.message}"
+    except ValueError:
+        about = None
+    if not isinstance(about, dict) or "aip" not in about:
+        return f"store:  unknown: what answers at {server.url} is not an aip server"
+    store = about.get("store")
+    if isinstance(store, str) and store:
+        return f"store:  {described(about.get('backend'), store)}"
+    return ("store:  unknown: the server does not say (it is older than aip 0.10.0, or this client's token or sign-in "
+            "may not read there)")
+
+
+def _held(path: Any, exc: BaseException) -> str:
+    """Why `aip server` could not open the Relate file at `path`, as one sentence."""
+    if "locked" not in str(exc).lower():
+        return f"cannot open the store at {path}: {exc}"
+    return (f"cannot open the store at {path}: another process holds that file, and one process holds a Relate file at a time "
+            f"({exc}). It is most likely another aip server: the local server (`aip config server local`) and `aip server` "
+            "with no --path open the same file. Stop the other one (`aip server --local --stop` stops the local server), or "
+            "give this one a file of its own with --path")
+
+
 def config_command(argv: list[str]) -> int:
     if argv and argv[0] == "agent":
         return config_agent_command(argv[1:])
@@ -650,7 +701,9 @@ def config_command(argv: list[str]) -> int:
                                      "show it. `aip config server local` records runs on this machine: a server is started "
                                      "when a command needs one and stops when idle. `aip config server URL` points at a server "
                                      "elsewhere (give its bearer token with --token, or sign in with `aip login` when it uses an identity "
-                                     "provider); `aip config server none` records nothing. "
+                                     "provider); `aip config server none` records nothing. With a server, the `store:` line says where "
+                                     "that server keeps the catalog and the runs, as the server says; the local server is not "
+                                     "started to ask. "
                                      "AIP_SERVER, AIP_TOKEN, AIP_DECISION_MODEL, AIP_DECISION_MODEL_KEY, AIP_BATCH and "
                                      "AIP_SCRIPT_TIMEOUT override the file. The decision model is an endpoint with the TypeSafe "
                                      "API shape; without one a Decide step fails the run (no_decision_model) until one is set and "
@@ -683,14 +736,15 @@ def config_command(argv: list[str]) -> int:
     if s.server is None:
         print(f"server: none (runs are not recorded; {CONFIGURE_HINT})")
     elif s.local:
-        from aip.client import local
-
-        print(f"server: local  {s.server}, started when a command needs it; its store is {local.store_path()}  (from {s.source})")
+        print(f"server: local  {s.server}, started when a command needs it  (from {s.source})")
     else:
         print(f"server: {s.server}  (from {s.source})")
         print(f"token:  {'set' if s.token_set else 'none'}")
         if s.sign_in:
             print(s.sign_in)
+    store = _store_line(s)
+    if store:
+        print(store)
     print(s.decision_model)
     print(f"batch: {s.batch}")
     print(s.script_cap)
@@ -1049,9 +1103,8 @@ def server_command(argv: list[str]) -> int:
             print(f"aip server: {exc}", file=sys.stderr)
             return 1
         except Exception as exc:                      # another server holds the file, or it is not a store
-            print(f"aip server: cannot open the store at {args.path or DEFAULT_STORE.expanduser()}: {exc}", file=sys.stderr)
+            print(f"aip server: {_held(args.path or DEFAULT_STORE.expanduser(), exc)}", file=sys.stderr)
             return 1
-        where = f"relate store at {backend.path}"
     else:
         from aip.server.backends.neo4j import Connection, Neo4jBackend
         conn = Connection()
@@ -1061,9 +1114,11 @@ def server_command(argv: list[str]) -> int:
         try:
             backend = Neo4jBackend(conn)
         except Exception as exc:                      # driver missing, unreachable, bad credentials
-            print(f"aip server: cannot open the neo4j backend at {conn.uri}: {exc}", file=sys.stderr)
+            print(f"aip server: cannot open the neo4j backend at {conn.location}: {exc}", file=sys.stderr)
             return 1
-        where = f"neo4j backend at {conn.uri}"
+    from aip.server.backends import described
+
+    where = described(backend.kind, backend.location)  # the words `aip config` prints for this server's `store`
 
     from aip.server.app import ALL_SCOPES, READ, Token
 

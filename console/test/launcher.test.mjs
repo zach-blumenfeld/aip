@@ -31,7 +31,7 @@ test("the server `aip config` names: none, the local one, or a URL", () => {
     parseConfiguredServer("server: none (runs are not recorded; run `aip config server local` to record runs on this machine, or `aip config server URL` for a server elsewhere)\ndecision model: none\nbatch: 10\n"),
     { server: null, local: false });
   assert.deepEqual(
-    parseConfiguredServer("server: local  http://127.0.0.1:8247, started when a command needs it; its store is /home/you/.local/share/aip/server/store.rl  (from /home/you/.config/aip/config.json)\nbatch: 10\n"),
+    parseConfiguredServer("server: local  http://127.0.0.1:8247, started when a command needs it  (from /home/you/.config/aip/config.json)\nstore:  relate file /home/you/.local/share/aip/server/store.rl  (the local server is not running; it opens this file when a command starts it)\nbatch: 10\n"),
     { server: "http://127.0.0.1:8247", local: true });
   assert.deepEqual(
     parseConfiguredServer("server: https://aip.example.com  (from AIP_SERVER)\ndecision model: https://api.typesafe.ai (key set)\n"),
