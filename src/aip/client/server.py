@@ -1,5 +1,5 @@
-"""The client's side of the HTTP API: one session against an AIP server, the bearer token
-attached and the error envelope turned into `ServerError`.
+"""The client's side of the HTTP API: one session against an AIP server, the bearer token or
+the pass attached and the error envelope turned into `ServerError`.
 
 This module is the contract `aip.server.app` implements (`docs/server-design.md`, The HTTP API;
 `tests/server/test_contract.py` holds the two together); every call the runtime makes is listed
@@ -26,6 +26,12 @@ here and nowhere else:
 When the client points at `local` (`aip config server local`), nothing has to be running: a
 request that finds no server starts one and is sent again (`aip.client.local`, the `starter`).
 
+What a call carries is a token, for a server with tokens, or a pass, for a server with an
+identity provider (`aip.client.login`): the pass of the sign-in kept for this server's address,
+or a service account's, renewed before it runs out, and otherwise the token. A pass is never
+sent to a server other than the one it was issued for. A pass the server says has just run out
+(401 `expired_token`) is renewed and the call sent once more.
+
 A reply with status 400 or above carries `{"error": {"kind", "message", "location"?, ...}}`.
 Where the client points comes from `aip.client.config`.
 """
@@ -37,6 +43,7 @@ from typing import Any, Callable
 from aip.errors import AipError
 
 JSON = dict[str, Any]
+_UNASKED = object()
 BUNDLE_MEDIA_TYPE = "application/octet-stream"
 COVERED = "X-AIP-Covered"
 
@@ -71,12 +78,16 @@ class Server:
     """One HTTP session against an AIP server. `session` is any httpx-style client (FastAPI's
     test client qualifies); by default a real one on `url`. `starter`, when given, is called
     once when the server does not answer, and the request is sent again: the local server,
-    started on demand."""
+    started on demand. `sign_in`, when given, is asked for a pass before each call (an
+    `aip.client.login.SignIn`), and `token` is sent when it has none."""
 
-    def __init__(self, url: str, token: str | None = None, session: Any = None, starter: Callable[[], Any] | None = None):
+    def __init__(self, url: str, token: str | None = None, session: Any = None, starter: Callable[[], Any] | None = None,
+                 sign_in: Any = None):
         self.url = url.rstrip("/")
         self.token = token
         self.starter = starter
+        self.sign_in = sign_in
+        self._access: Any = _UNASKED
         if session is None:
             import httpx
 
@@ -88,20 +99,43 @@ class Server:
 
     def request(self, method: str, path: str, **kwargs: Any):
         headers = dict(kwargs.pop("headers", {}) or {})
-        if self.token:
-            headers["Authorization"] = f"Bearer {self.token}"
         try:
-            response = self._send(method, path, headers, kwargs)
-        except ServerError:
-            if self.starter is None:
+            response = self._authorized(method, path, headers, kwargs)
+        except ServerError as exc:
+            if self.starter is None or exc.status != 0:
                 raise
             starter, self.starter = self.starter, None
             starter()                            # raises when the server cannot be started, and is not asked again
             self.starter = starter
-            response = self._send(method, path, headers, kwargs)
+            response = self._authorized(method, path, headers, kwargs)
+        if response.status_code == 401 and self.sign_in is not None and self._error(response).kind == "expired_token":
+            renewed = self.sign_in.bearer(self, renew=True)      # this machine's clock is behind the server's
+            if renewed:
+                response = self._send(method, path, {**headers, "Authorization": f"Bearer {renewed}"}, kwargs)
         if response.status_code >= 400:
             raise self._error(response)
         return response
+
+    def bearer(self, renew: bool = False) -> str | None:
+        """What a call carries as its bearer: the pass of this server's sign-in, renewed when it
+        is about to run out, else the token, else nothing."""
+        return (self.sign_in.bearer(self, renew) if self.sign_in is not None else None) or self.token
+
+    def _authorized(self, method: str, path: str, headers: JSON, kwargs: JSON):
+        bearer = self.bearer()
+        return self._send(method, path, {**headers, "Authorization": f"Bearer {bearer}"} if bearer else headers, kwargs)
+
+    def access(self) -> JSON | None:
+        """Where this server signs its callers in, `{"issuer", "client_id"}` of its `GET /health`,
+        or None for a server with no identity provider. Asked once, with no token and no pass."""
+        if self._access is _UNASKED:
+            response = self._send("GET", "/health", {}, {})
+            try:
+                found = response.json().get("access") if response.status_code < 400 else None
+            except (ValueError, AttributeError):
+                found = None
+            self._access = found if isinstance(found, dict) else None
+        return self._access
 
     def _send(self, method: str, path: str, headers: JSON, kwargs: JSON):
         try:
@@ -198,13 +232,16 @@ class Server:
         return self.get("/health")
 
 
-def connect(url: str, token: str | None = None, session: Any = None, local: bool = False) -> Server:
+def connect(url: str, token: str | None = None, session: Any = None, local: bool = False, sign_in: bool = True) -> Server:
     """A `Server` on `url`; with `local`, one that starts the local server when it does not
-    answer (never through an injected session, which stands for a server that is there)."""
+    answer (never through an injected session, which stands for a server that is there). With
+    `sign_in`, its calls carry the pass of the sign-in for that address when there is one."""
+    from aip.client.login import SignIn
+
     starter = None
     if local and session is None:
         from aip.client.local import ensure as starter
-    return Server(url, token, session=session, starter=starter)
+    return Server(url, token, session=session, starter=starter, sign_in=SignIn(url) if sign_in else None)
 
 
 def configured(session: Any = None) -> Server | None:

@@ -40,12 +40,19 @@ lists the runs and `aip runs <run_id>` prints one step by step (below).
 carries `"recorded": true` (or `false` when the server did not take it, with the reason on
 stderr; the next stop tries again). A server that cannot be reached and a server that refuses
 the caller (`forbidden`: their roles do not cover the procedure) are reported the same way, the
-second in the server's own sentence, and the run goes on either way. `aip config server local`, which the installer sets, records
+second in the server's own sentence, and the run goes on either way. So is a sign-in that has run
+out on a server with an identity provider: `aip: not recorded: signed out: run `aip login`; the
+next stop will try again`, and once `aip login` has been run the next stop records the whole
+run. `aip config server local`, which the installer sets, records
 on this machine with nothing to start: the first command that needs the server starts one
 (`http://127.0.0.1:8247`, its store one file under the user data directory), later commands
 reuse it, and it stops when idle (`docs/server-design.md`, The local server). `aip config server
 URL --token T` records on a server elsewhere, `aip config server none` nowhere, and `AIP_SERVER`
-overrides the file with any of the three. A folder or file run is recorded as a run of a *draft*
+overrides the file with any of the three. A server elsewhere that uses an identity provider
+takes a sign-in in place of a token: `aip login` once (`docs/running.md`, Signing in), or
+`AIP_CLIENT_ID` and `AIP_CLIENT_SECRET` for an agent with no person behind it; a command that
+needs the server and has neither fails with `aip: missing_token: this server uses an identity
+provider; run `aip login`` on stderr and exit 1. A folder or file run is recorded as a run of a *draft*
 bundle, unless the server already holds that very bundle as a published revision: then it is a
 run of that revision. With no server the object has no `recorded` key, the run works, and `aip
 run` ends with one line on stderr, once for the run: its resumes do not repeat it, and a command

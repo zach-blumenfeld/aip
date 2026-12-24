@@ -17,7 +17,7 @@ its steps yourself, and you never decide where it goes next.
 
 ```
 aip --version       # aip 0.9.0 language 0.9; no `aip`: this skill does not apply
-aip config          # where runs are recorded (server: local, a URL, or none) and whether a decision model is set
+aip config          # where runs are recorded (server: local, a URL, or none) and whether a decision model is set; if a command answers "run `aip login`", ask your user to run it
 ```
 
 A procedure is named three ways, and every command takes any of them: a published name

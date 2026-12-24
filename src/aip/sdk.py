@@ -490,7 +490,9 @@ class Client:
     `server` is a URL, `"local"`, a `Server`, or None for the configured one (`aip config`;
     `AIP_SERVER` and `AIP_TOKEN` override), which may be none: then runs work and are not
     recorded, and catalog calls raise `NoServer`. `local` is the server on this machine, started
-    by the first call that needs it and stopped when idle (`aip.client.local`). `token` is the bearer token. `decision_client` injects a
+    by the first call that needs it and stopped when idle (`aip.client.local`). `token` is the bearer token; with none given,
+    a call carries the pass of the sign-in for that server when there is one (`aip login`, or a service account's
+    `AIP_CLIENT_ID` and `AIP_CLIENT_SECRET`; `aip.client.login`), else the configured token. `decision_client` injects a
     client with the TypeSafe SDK's shape (tests); otherwise the configured endpoint and key
     decide (`aip config --decision-model URL --decision-model-key KEY`; `AIP_DECISION_MODEL`
     and `AIP_DECISION_MODEL_KEY` override), and with neither a `Decide` fails the run
@@ -519,13 +521,14 @@ class Client:
             self.server: Server | None = server
         elif server is None:
             s = self.settings
-            self.server = connect(s.server, token if token is not None else s.token, session, s.local) if s.server else None
+            self.server = connect(s.server, token if token is not None else s.token, session, s.local,
+                                  sign_in=token is None) if s.server else None
         elif str(server).strip().lower() == config.LOCAL:
             from aip.client import local
 
-            self.server = connect(local.url(), token, session, True)
+            self.server = connect(local.url(), token, session, True, sign_in=token is None)
         else:
-            self.server = Server(str(server), token, session=session)
+            self.server = connect(str(server), token, session, sign_in=token is None)
 
     def __repr__(self) -> str:
         return f"aip.Client({self.server.url if self.server else 'no server'!r})"
@@ -1049,6 +1052,31 @@ class Client:
         reply = server.publish(bundles.read_bytes(bundle.id, self.home))
         bundles.remember(f"{reply['name']}@{reply['revision']}", reply["bundle_id"], reply["revision"], self.home)
         return Published(reply["name"], str(reply["revision"]), reply["bundle_id"], bool(reply.get("existed")))
+
+    def login(self, say: Callable[[str], Any] = print) -> JSON | None:
+        """Sign in to the server (`aip login`): the device flow against its identity provider,
+        with `say` told the address to open and the code to enter; it returns when the person
+        has signed in. The pass and its renewal token are kept in the per-user config, and every
+        `Client` on this machine then acts as that person there. The answer is `{"server",
+        "issuer", "user", "expires"}`, or None when the server has no identity provider: there
+        is nothing to sign in to."""
+        from aip.client.login import login
+
+        return login(self._server(), say)
+
+    def logout(self) -> bool:
+        """Forget the pass and the renewal token kept for the server (`aip logout`); False when
+        nobody was signed in."""
+        from aip.client.login import logout
+
+        return logout(self._server())
+
+    def current_pass(self) -> str | None:
+        """The pass a call to the server carries now, renewed if it was about to run out; None
+        when nobody is signed in (`aip login --pass`)."""
+        from aip.client.login import current_pass
+
+        return current_pass(self._server())
 
     def upgrade(self) -> list[Published]:
         """Publish the procedures this package ships (`aip.server.builtins`: `assist`, `build_procedure`, `edit_procedure`, `make_procedure`) to

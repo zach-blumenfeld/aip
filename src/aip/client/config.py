@@ -20,6 +20,14 @@ it. `script_timeout`
 default. The identity
 of a run (`agent`, `session`; runtime.md, The record) comes from `--agent` / `AIP_AGENT` and
 `--session` / `AIP_SESSION`; `user` is the server's to fill from the token.
+
+A server that uses an identity provider takes a pass in place of a token (`aip.client.login`).
+`sign_in` in the file holds one entry per server address, `{issuer, client_id, token_endpoint,
+user, pass, renewal, expires}`: the pass `aip login` was given for that server, the token that
+renews it and when it runs out. A pass is sent to the address it is kept under and to no other,
+so pointing the client at another server leaves it where it is, unused. `AIP_CLIENT_ID` and
+`AIP_CLIENT_SECRET` are a service account's: with both set the client fetches a pass of its own
+and nothing is written here.
 """
 
 from __future__ import annotations
@@ -39,6 +47,8 @@ JSON = dict[str, Any]
 CONFIG_ENV = "AIP_CONFIG"
 SERVER_ENV, TOKEN_ENV, BATCH_ENV = "AIP_SERVER", "AIP_TOKEN", "AIP_BATCH"
 AGENT_ENV, SESSION_ENV = "AIP_AGENT", "AIP_SESSION"
+CLIENT_ID_ENV, CLIENT_SECRET_ENV = "AIP_CLIENT_ID", "AIP_CLIENT_SECRET"
+SIGN_IN = "sign_in"
 DECISION_MODEL_ENV, DECISION_MODEL_KEY_ENV = URL_ENV, KEY_ENV
 AGENT_MODEL_URI_ENV, AGENT_MODEL_NAME_ENV, AGENT_MODEL_KEY_ENV = "AIP_AGENT_MODEL_URI", "AIP_AGENT_MODEL_NAME", "AIP_AGENT_MODEL_KEY"
 DEFAULT_AGENT_MODEL_URI = "https://api.anthropic.com/v1"
@@ -94,6 +104,9 @@ class Settings:
     agent_model_name: str | None = None  # None means DEFAULT_AGENT_MODEL_NAME
     agent_source: str | None = None
     script_timeout: float | None = 300.0  # seconds one script may run, wherever a script runs; None: no cap
+    signed_in: bool = False              # a pass from `aip login` is kept for this server
+    user: str | None = None              # and whose it is, as the pass names them
+    service_account: str | None = None   # `AIP_CLIENT_ID`, when it and `AIP_CLIENT_SECRET` are set
 
     @property
     def token_set(self) -> bool:
@@ -144,6 +157,17 @@ class Settings:
                 f"  model key:   {key}")
 
     @property
+    def sign_in(self) -> str | None:
+        """The `aip config` line for who is signed in to the server, never the pass; None when
+        nobody is."""
+        if self.service_account:
+            return (f"signed in: as the service account {self.service_account} ({CLIENT_ID_ENV}, {CLIENT_SECRET_ENV}), where the "
+                    "server uses an identity provider")
+        if self.signed_in:
+            return f"signed in: {self.user or 'yes'}  (`aip logout` signs out)"
+        return None
+
+    @property
     def script_cap(self) -> str:
         """The `aip config` line for the script cap."""
         seconds = "none" if self.script_timeout is None else f"{self.script_timeout:g} seconds"
@@ -178,9 +202,45 @@ def settings() -> Settings:
     uri = values["model_uri"]
     from aip.model.environment import script_timeout
 
-    return Settings(server.rstrip("/") if server else None, source, token, url.rstrip("/") if url else None, key, model_source,
+    server = server.rstrip("/") if server else None
+    kept = _sign_ins(config).get(server) if server else None
+    service = os.environ.get(CLIENT_ID_ENV) if os.environ.get(CLIENT_ID_ENV) and os.environ.get(CLIENT_SECRET_ENV) else None
+    return Settings(server, source, token, url.rstrip("/") if url else None, key, model_source,
                     batch, config_path(), local, uri.rstrip("/") if uri else None, values["model_key"], values["model_name"],
-                    agent_source, script_timeout(config.get("script_timeout")))
+                    agent_source, script_timeout(config.get("script_timeout")), kept is not None,
+                    (kept or {}).get("user") or None, service)
+
+
+def _sign_ins(config: JSON) -> JSON:
+    """The file's `sign_in` block: one entry per server address."""
+    block = config.get(SIGN_IN)
+    return {k: v for k, v in block.items() if isinstance(v, dict) and v.get("pass")} if isinstance(block, dict) else {}
+
+
+def sign_in(server: str) -> JSON | None:
+    """What is kept of the sign-in to the server at this address, or None."""
+    return _sign_ins(load_config()).get(server.rstrip("/"))
+
+
+def save_sign_in(server: str, kept: JSON) -> None:
+    """Keep a sign-in under its server's address, in place of any earlier one."""
+    config = load_config()
+    config[SIGN_IN] = {**_sign_ins(config), server.rstrip("/"): kept}
+    save_config(config)
+
+
+def forget_sign_in(server: str) -> bool:
+    """Forget the pass and its renewal token for this server; False when there was none."""
+    config = load_config()
+    kept = _sign_ins(config)
+    if kept.pop(server.rstrip("/"), None) is None:
+        return False
+    if kept:
+        config[SIGN_IN] = kept
+    else:
+        config.pop(SIGN_IN, None)
+    save_config(config)
+    return True
 
 
 AGENT_FIELDS = ("model_uri", "model_name", "model_key")
@@ -280,4 +340,5 @@ def identity(agent: str | None = None, session: str | None = None, default_agent
 __all__ = ["CONFIG_ENV", "SERVER_ENV", "TOKEN_ENV", "BATCH_ENV", "AGENT_ENV", "SESSION_ENV", "DECISION_MODEL_ENV", "LOCAL", "NONE",
            "DECISION_MODEL_KEY_ENV", "CONFIGURE_HINT", "AGENT_MODEL_URI_ENV", "AGENT_MODEL_NAME_ENV", "AGENT_MODEL_KEY_ENV",
            "AGENT_HINT", "DEFAULT_AGENT_MODEL_URI", "DEFAULT_AGENT_MODEL_NAME", "DECISION_MODEL_HINT", "Settings", "config_path",
-           "load_config", "save_config", "settings", "configure", "configure_agent", "identity"]
+           "load_config", "save_config", "settings", "configure", "configure_agent", "identity", "CLIENT_ID_ENV", "CLIENT_SECRET_ENV",
+           "sign_in", "save_sign_in", "forget_sign_in"]

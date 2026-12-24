@@ -44,6 +44,7 @@ environment variable that overrides the file for one command:
 | Setting | `aip config` | Environment | Default |
 |---|---|---|---|
 | where runs are recorded, and the catalog | `server local`, `server URL` (with `--token T`), `server none` | `AIP_SERVER`, `AIP_TOKEN` | none; the installer sets `local` |
+| who you are on a server with an identity provider | `aip login`, `aip logout` (below) | `AIP_CLIENT_ID`, `AIP_CLIENT_SECRET` (a service account) | not signed in |
 | the decision model's endpoint | `--decision-model URL` | `AIP_DECISION_MODEL` | `https://api.typesafe.ai`, TypeSafe's |
 | the decision model's key | `--decision-model-key KEY` | `AIP_DECISION_MODEL_KEY` | none: a `Decide` fails the run |
 | `For` passes run at once | `--batch N` | `AIP_BATCH` | 10 |
@@ -54,6 +55,38 @@ An empty string forgets a setting (`aip config --decision-model-key ""`); `aip c
 forgets them all. Keys are never printed. `aip config server local` records runs on this
 machine with nothing to start: the first command that needs a server starts one on the loopback
 interface and it stops when idle ([`docs/server-design.md`](server-design.md), The local server).
+
+**Signing in.** A server elsewhere is open, takes a token (`aip config server URL --token T`), or
+uses an identity provider, a separate system that holds its users and their roles. On the last
+kind a call with no sign-in is refused with `this server uses an identity provider; run
+`aip login``. `aip login` prints an address and a code: open the address in any browser, on this
+machine or another, sign in there and enter the code, and the command returns once you have.
+
+```text
+$ aip login
+to sign in to https://aip.example.com, open https://id.example.com/device in any browser and enter the code WDJB-MJHT
+waiting for https://id.example.com ...
+signed in to https://aip.example.com as zach
+```
+
+The identity provider issues a pass, which is short-lived, and a token that renews it. Both are
+kept in the config file, which only you can read, under the server's address, and a pass is
+never sent to any other server: point `aip config server` elsewhere and the sign-in stays where
+it is, unused, until you point back. From then on every `aip` command, the SDK and `aip mcp` on
+this machine act as you on that server, so a run an agent starts here carries you as its `user`
+and the agent as its `agent`. A pass about to run out is renewed before the call, with nothing
+for you to do. When the provider no longer renews it (you were signed out there, or were away
+longer than it allows) the command fails with `signed out: run `aip login``. `aip logout` forgets
+the pass and its renewal token, and `aip config` shows who is signed in (`signed in: zach`),
+never the pass. `aip login --pass` prints the current pass, renewed if need be, for a program
+that calls the server itself. On a server that is open or takes tokens, `aip login` says there
+is nothing to sign in to and changes nothing.
+
+An agent with no person behind it does not sign in this way. It is given a service account of
+the identity provider, an id and a secret, in `AIP_CLIENT_ID` and `AIP_CLIENT_SECRET`: with both
+set the client fetches a pass for the account, renews it the same way, writes nothing to the
+config file, and its runs are recorded under the account's name. The two variables come before
+a sign-in kept by `aip login`, and change nothing on a server that is open or takes tokens.
 
 aip calls no chat model unless you ask it to. A `Decide` step asks the decision model, as it
 always has, and that is a model of one narrow kind: questions in, typed answers with their
@@ -258,7 +291,8 @@ When a server is configured, the run is also posted there at every stop, and the
 carries `"recorded": true` (or `false`, with the reason on stderr; the next stop tries again). The
 reason is the server's own sentence when it refuses to record the run, as a server with an
 identity provider does for a caller whose roles do not cover the procedure: the run happens on
-your machine, so it goes on and finishes either way. A
+your machine, so it goes on and finishes either way. A sign-in that has run out is reported the
+same way (`not recorded: signed out: run `aip login``). A
 run of a folder or a file is recorded as a run of a *draft* bundle, unless the server holds that
 very bundle as a published revision. With no server the run works the same and is not recorded.
 

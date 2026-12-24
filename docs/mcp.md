@@ -24,7 +24,8 @@ tools=...)` and `serve(..., tools=...)` in `aip.mcp` take the same list.)
 every client of the server runs. `aip mcp --publish` adds it to whatever `--tools` gives, and
 naming it in the list (`--tools search,describe,compile,run,resume,publish`) does the same;
 `build(..., publish=True)` from Python. The server it publishes to still decides: the token
-`aip mcp` holds needs the `publish` scope (`docs/deploying.md`, Tokens and what each can do).
+`aip mcp` holds needs the `publish` scope (`docs/deploying.md`, Tokens and what each can do), and
+on a server with an identity provider the sign-in it acts under needs the role `aip:publish`.
 
 An MCP client's configuration names the command, and the environment `aip` should see:
 
@@ -35,7 +36,7 @@ An MCP client's configuration names the command, and the environment `aip` shoul
 
 **A stdio client must forward its environment.** An MCP client starts `aip mcp` with a minimal
 environment of its own, not the shell's: whatever `AIP_*` variables you set where the agent runs
-(`AIP_SERVER`, `AIP_TOKEN`, `AIP_HOME`, `AIP_CONFIG`, `AIP_DECISION_MODEL`,
+(`AIP_SERVER`, `AIP_TOKEN`, `AIP_CLIENT_ID`, `AIP_CLIENT_SECRET`, `AIP_HOME`, `AIP_CONFIG`, `AIP_DECISION_MODEL`,
 `AIP_DECISION_MODEL_KEY`, `AIP_AGENT`, `AIP_SESSION`, `AIP_SCRIPT_TIMEOUT`, and for the `agent`
 tool `AIP_AGENT_MODEL_URI`, `AIP_AGENT_MODEL_NAME`, `AIP_AGENT_MODEL_KEY`) do not reach it unless the configuration
 passes them, in its `env` block or, from Python, with `StdioServerParameters(command="aip",
@@ -47,7 +48,12 @@ set in the environment, `env` may be left out.
 
 The server uses what `aip config` holds on its machine (and those variables, which override
 it): the server runs are recorded on (with `aip config server local`, the first call starts
-it), its token, the decision model's endpoint and key, the batch size. Runs happen in the `aip
+it), its token or its sign-in, the decision model's endpoint and key, the batch size. On a
+server with an identity provider `aip mcp` signs nobody in itself: it acts under the sign-in
+`aip login` left on its machine, renewed as it runs out, or as the service account of
+`AIP_CLIENT_ID` and `AIP_CLIENT_SECRET` when both are in its environment. With neither, a tool
+that reaches the server answers `missing_token`, and the person runs `aip login` in a terminal.
+Runs happen in the `aip
 mcp` process, from the same bundle cache and with the same run files as the command line, so a
 run started over MCP can be resumed with `aip resume <run_id>` and read with `aip runs
 <run_id>`, and the other way round.
@@ -127,7 +133,9 @@ connection:
   stdio connection are found together. A framework that wants its own grouping passes
   `session` on each `run`.
 - **`user`** is the server token's name, as everywhere; the local server has no tokens, so its
-  runs have none.
+  runs have none. On a server with an identity provider it is whoever is signed in on the
+  machine `aip mcp` runs on (`aip login`), or the service account: an agent's runs carry the
+  person as `user` and the agent as `agent`.
 
 Whoever answers a pause is on the task's history entry (`answered_by`), by the same rule.
 

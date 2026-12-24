@@ -578,7 +578,8 @@ def _call(*argv: str) -> tuple[int, str, str]:
     return code, out.getvalue(), err.getvalue()
 
 
-NOT_CLIENT = {"compile", "export", "fmt", "config", "server", "mcp", "skill", "example"}   # the language's tooling, the config, the two servers, the skill, the examples
+NOT_CLIENT = {"compile", "export", "fmt", "config", "server", "mcp", "skill", "example",   # the language's tooling, the config, the two servers, the skill, the examples
+              "login", "logout"}                     # signing in, which needs an identity provider: tests/test_login.py holds them to `Client.login` and `logout`
 
 
 def test_every_cli_command_calls_the_sdk(served, fake, tmp_path, monkeypatch):

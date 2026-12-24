@@ -648,7 +648,8 @@ def config_command(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="aip config", description="Where the client points and how it runs. With no arguments, "
                                      "show it. `aip config server local` records runs on this machine: a server is started "
                                      "when a command needs one and stops when idle. `aip config server URL` points at a server "
-                                     "elsewhere (give its bearer token with --token); `aip config server none` records nothing. "
+                                     "elsewhere (give its bearer token with --token, or sign in with `aip login` when it uses an identity "
+                                     "provider); `aip config server none` records nothing. "
                                      "AIP_SERVER, AIP_TOKEN, AIP_DECISION_MODEL, AIP_DECISION_MODEL_KEY, AIP_BATCH and "
                                      "AIP_SCRIPT_TIMEOUT override the file. The decision model is an endpoint with the TypeSafe "
                                      "API shape; without one a Decide step fails the run (no_decision_model) until one is set and "
@@ -687,6 +688,8 @@ def config_command(argv: list[str]) -> int:
     else:
         print(f"server: {s.server}  (from {s.source})")
         print(f"token:  {'set' if s.token_set else 'none'}")
+        if s.sign_in:
+            print(s.sign_in)
     print(s.decision_model)
     print(f"batch: {s.batch}")
     print(s.script_cap)
@@ -719,6 +722,52 @@ def config_agent_command(argv: list[str]) -> int:
         print(f"wrote {s.path}")
     print(s.agent)
     return 0
+
+
+def login_command(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="aip login", description="Sign in to the configured server, when it uses an identity provider. aip prints an "
+        "address and a code; open the address in any browser, on this machine or another, sign in and enter the code. The "
+        "pass the provider issues is kept in the per-user config with the token that renews it, and every aip command, the "
+        "SDK and `aip mcp` on this machine then act as you on that server; it is renewed as it runs out. `aip logout` forgets "
+        "it. An agent with no person behind it does not sign in this way: it sets AIP_CLIENT_ID and AIP_CLIENT_SECRET, a "
+        "service account of the identity provider. A server that is open or uses tokens has nothing to sign in to.")
+    parser.add_argument("--pass", dest="show_pass", action="store_true",
+                        help="sign nobody in: print the pass a call would carry now, renewed if it was about to run out, and "
+                             "nothing else; for a program that calls the server itself")
+    args = parser.parse_args(argv)
+
+    def go() -> int:
+        from aip.client.login import NOT_SIGNED_IN
+
+        client = _client()
+        if args.show_pass:
+            found = client.current_pass()
+            if not found:
+                print(f"aip: {NOT_SIGNED_IN}", file=sys.stderr)
+                return 1
+            print(found)
+            return 0
+        signed_in = client.login(lambda line: print(line, flush=True))
+        if signed_in is None:
+            print(f"nothing to sign in to: {client.server.url} does not use an identity provider")
+        else:
+            print(f"signed in to {signed_in['server']}" + (f" as {signed_in['user']}" if signed_in.get("user") else ""))
+        return 0
+    return _serving(go)
+
+
+def logout_command(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="aip logout", description="Forget the pass and the renewal token `aip login` kept for "
+                                     "the configured server. Nothing is sent to the server or to the identity provider.")
+    parser.parse_args(argv)
+
+    def go() -> int:
+        client = _client()
+        signed_out = client.logout()
+        print(f"signed out of {client.server.url}" if signed_out else f"nobody was signed in to {client.server.url}")
+        return 0
+    return _serving(go)
 
 
 def upgrade_command(argv: list[str]) -> int:
@@ -1083,6 +1132,8 @@ COMMANDS = {
     "runs": runs_command,
     "audit": audit_command,
     "config": config_command,
+    "login": login_command,
+    "logout": logout_command,
     "server": server_command,
     "mcp": mcp_command,
     "skill": skill_command,
@@ -1112,6 +1163,8 @@ SUMMARIES = {
     "audit": "the server's audit queries over the runs and the catalog",
     "config": "where this client points: the server (local, a URL or none), the decision model, the batch size, the script "
               "timeout; `config agent`: the model `aip agent` asks",
+    "login": "sign in to a server that uses an identity provider: open the address it prints and enter the code",
+    "logout": "forget that sign-in",
     "server": "serve the catalog and the record of runs over HTTP",
     "mcp": "serve this client to an MCP client: search, describe, compile, run, resume, agent and pull as tools",
     "skill": "install the aip skill, the page an agent reads to run and write procedures, into the agents here",

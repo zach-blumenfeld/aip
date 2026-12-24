@@ -10,7 +10,8 @@ same calls. The run files are shared: a run started with `client.run` can be res
 import aip
 
 client = aip.Client()                                        # the configured server, if any (`aip config`)
-client = aip.Client("https://aip.example.com", token="...")  # a server
+client = aip.Client("https://aip.example.com", token="...")  # a server that takes tokens
+client = aip.Client("https://aip.example.com")               # a server you are signed in to (`aip login`)
 client = aip.Client("local")                                 # this machine's, started by the first call that needs it
 client = aip.Client(agent="my-framework 2.1")                 # who the record says ran it
 ```
@@ -19,7 +20,20 @@ With no argument the client points where `aip config` points, which may be nowhe
 work and are not recorded, and the catalog methods raise `NoServer`. `local` (`aip config server
 local`) is a server on this machine that the first call starts and that stops when idle
 (`docs/server-design.md`, The local server); a run does not fail when it cannot be started, it
-is `recorded=False`. The decision model is an
+is `recorded=False`.
+
+On a server with an identity provider a call carries a pass in place of a token. A `Client` given
+no `token` sends the pass of the sign-in kept for that server's address: the one `aip login` (or
+`client.login()`) left in the per-user config, renewed before a call when it is about to run out,
+so an agent on a person's machine acts under that person's sign-in and its runs carry the person
+as `user` and the agent as `agent`. With `AIP_CLIENT_ID` and `AIP_CLIENT_SECRET` in the
+environment, a service account's id and secret, the client fetches a pass for the account
+instead, keeps it in memory and fetches another when it runs out. A pass is never sent to a
+server other than the one it was issued for, and a `token` given to `Client` is sent as given.
+With neither a sign-in nor the two variables the configured token is sent, as before; on an open
+server or one with tokens nothing changes.
+
+The decision model is an
 endpoint with the TypeSafe API shape: the configured one decides (`aip config --decision-model
 URL --decision-model-key KEY`, or `AIP_DECISION_MODEL` and `AIP_DECISION_MODEL_KEY`; the URL
 defaults to TypeSafe's), and `decision_client=` injects a client with the SDK's shape instead
@@ -129,7 +143,7 @@ Everything raises a subclass of `aip.AipError`, whose `kind` uses the CLI's voca
 | `aip.RetiredRevision` | `run("name@revision")` on a retired revision (`kind` `retired`); `run(..., force=True)` runs it anyway |
 | `aip.NoServer` | a catalog call, or a reference not in the cache, with no server configured |
 | `aip.InvalidInput` | inputs or answers that are not usable, a run id with no run file, a run that has nothing to resume |
-| `aip.ServerError` | a call to the server failed: `status`, `kind`, `message` from its error envelope (`status` 0, kind `unreachable`, when nothing answered) |
+| `aip.ServerError` | a call to the server failed: `status`, `kind`, `message` from its error envelope (`status` 0, kind `unreachable`, when nothing answered). On a server with an identity provider: 401 `missing_token` when nobody is signed in, and kind `signed_out` (`signed out: run `aip login``, raised before anything is sent) when the kept sign-in can no longer be renewed |
 
 A resumable `RunError` is resumed like a pause, `client.resume(exc)`, once the cause is fixed. A
 server that is down does not stop a run: the run goes on unrecorded (`recorded=False`), and a
@@ -154,7 +168,10 @@ catalog reference still runs from the bundle cache.
 | `run_record(run_id)` | `RunRecord`: `status`, `identity`, `started`, `finished`, `pause`, `error`, `result`, `history` (the entries, one per step run; for a run paused inside a `For`, the passes it has made so far included), `table()` (the step table), from this machine's run file or the server; `InvalidInput` when neither has it | `aip runs <run_id>` |
 | `audit(query=None, **params)` | `[NamedQuery]` (`query`, `description`, `builtin`), or the query's rows; `params` are `name` (a procedure's name or a pattern such as `lending_*`), `agent`, `session`, `user`, `draft`, `window`, `limit`, `repeats`, `key`. The rows are a list with one attribute, `covered`: `None`, or on a server with an identity provider, when the caller may audit only some of what was asked, the names of the procedures the rows cover. A name or a pattern wholly outside the caller's roles raises `ServerError` (403 `forbidden`) | `aip audit` |
 | `export_runs(output, name=None, *, since=None, agent=None, session=None, user=None, draft=None, force=False)` | `Exported`: `path`, `runs`, `procedures`, `bundles` (a procedure's revisions and drafts are a bundle each), `covered` (as for `audit`); the runs that match and the procedures they ran, as one Relate file. `name` is a name or a pattern | `aip export runs` |
-| `aip.settings()`, `aip.configure(server, token, decision_model, decision_model_key, batch, clear, *, script_timeout)` | `Settings`: `server` (the URL), `local` (it is this machine's, started on demand), `token_set`, `decision_model_endpoint`, `decision_model_key_set`, `decision_model_configured`, `batch`, `script_timeout` (seconds, None for no cap), and `aip agent`'s `agent_model_endpoint`, `agent_model`, `agent_configured` (the secrets are on it but never in its text) | `aip config` |
+| `login(say=print)` | `{"server", "issuer", "user", "expires"}` once the person has signed in: the device flow against the server's identity provider, with `say` told the address to open and the code to enter; the pass and its renewal token go in the per-user config. `None` when the server has no identity provider | `aip login` |
+| `logout()` | `True` when a sign-in for the server was forgotten, `False` when there was none | `aip logout` |
+| `current_pass()` | the pass a call carries now, renewed if it was about to run out, or `None` when nobody is signed in; for a program that calls the server itself | `aip login --pass` |
+| `aip.settings()`, `aip.configure(server, token, decision_model, decision_model_key, batch, clear, *, script_timeout)` | `Settings`: `server` (the URL), `local` (it is this machine's, started on demand), `token_set`, `decision_model_endpoint`, `decision_model_key_set`, `decision_model_configured`, `batch`, `script_timeout` (seconds, None for no cap), `signed_in` and `user` (whether a sign-in is kept for the server, and whose), `service_account` (`AIP_CLIENT_ID` when it and `AIP_CLIENT_SECRET` are set), and `aip agent`'s `agent_model_endpoint`, `agent_model`, `agent_configured` (the secrets are on it but never in its text) | `aip config` |
 | `aip.configure_agent(model_uri, model_name, model_key)` | `Settings`; an argument left None is unchanged, an empty string forgets it | `aip config agent` |
 
 Records from the server keep the object as sent in `data`, which is what the CLI prints under
