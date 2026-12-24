@@ -32,6 +32,11 @@ operator's leave.
 
 In the SDK, the type of an entry of `Client.audit()` is now `NamedQuery`; its fields are the same.
 
+Nothing else breaks. Access control is new, and off until a server's config asks for it: a
+server with no `[access]` table is open or takes its tokens exactly as in 0.9, and a 0.9 client
+goes on working against it. A server that is given an identity provider needs its clients on
+0.10, which is where `aip login` is ([`deploying.md`](deploying.md), "Who may do what").
+
 ## 0.8 to 0.9
 
 0.9 (2026-11) is a new way of writing a procedure, not a new version of the old one. **A 0.8

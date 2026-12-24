@@ -106,18 +106,35 @@ content's, and the client verifies what it receives the same way.
 
 **Errors** are `{"error": {"kind", "message", "location"?, ...}}` with the status: 401
 `missing_token`, `invalid_token` or `expired_token`, 403 `forbidden`, 404 `not_found` or `unknown_bundle`, 422
-`invalid_request` or a bundle error's kind, 500 `internal`.
+`invalid_request` or a bundle error's kind, 500 `internal`, and 503
+`identity_provider_unreachable` when a pass names a key the server does not have and the
+provider cannot be asked for it.
 
-**Auth** is a bearer token. A token has scopes, `read` (every GET), `run` (upload a draft, record
-a run) and `publish` (publish, pin, retire), and may have a name. `--token` grants all three and
+**Auth.** A server is in one of three states, which its config decides, and every call but
+`GET /health` is checked the way its state says:
+
+| State | Set by | What a call carries | What decides |
+|---|---|---|---|
+| Open | no token and no `[access]`: the default | nothing | nothing: every call is allowed, and no run has a `user` |
+| Tokens | `token`, `read_token` or `[tokens]` | a bearer token | the token's scopes, the same for every procedure |
+| Identity provider | `[access]` with `issuer` | a pass the provider signed | the roles in the pass and the name of the procedure the call touches |
+
+A server uses tokens or an identity provider, never both: a config with `issuer` and any token
+is refused at start. In every state `GET /whoami` says who the server takes the caller for and
+what they may do, and the server answers CORS for pages on a loopback origin, where the console
+runs, and for the origins in `allow_origins`. [`deploying.md`](deploying.md) has the three
+states as an operator meets them, and a walk-through with Keycloak.
+
+**Tokens.** A token has scopes, `read` (every GET), `run` (upload a draft, record a run) and
+`publish` (publish, pin, retire), and may have a name. `--token` grants all three and
 `--read-token` only `read`; the config file's `[tokens]` table gives one token per person
-(`zach = "..."`), with every scope, and that name is the `user` of the runs recorded with it.
-With no token configured the server is open, and a loopback client needs none either way
-(`--no-localhost` turns that off). The server answers CORS for pages on a loopback origin, where
-the console runs, and for the origins in `allow_origins`.
+(`zach = "..."`), with every scope, and that name is the `user` of the runs recorded with it. A
+loopback client needs no token even when one is set (`--no-localhost` turns that off). A token
+is never limited to some procedures, and there is nothing between every scope and `read` alone:
+anything finer is the identity provider's.
 
-**Or an identity provider, in place of tokens.** `[access]` in the config file names one, anything
-that speaks OpenID Connect: `issuer`, its address, and `audience`, what a pass must be issued for.
+**An identity provider.** `[access]` in the config file names one, anything that speaks OpenID
+Connect: `issuer`, its address, and `audience`, what a pass must be issued for.
 The provider holds the users and their roles and signs a short-lived pass (a JWT) for each caller;
 the server keeps none of that. It fetches the provider's public keys from the address in the
 issuer's discovery document, keeps them in memory, and fetches them again when a pass names a key
@@ -128,7 +145,9 @@ signature, issuer or audience does not hold 401 `invalid_token`, with the check 
 the message. The roles are read from the pass's `roles` (`roles_claim` names another field, as a
 dotted path) and `[access.roles]` maps a provider's names onto AIP's. A server uses tokens or an
 identity provider, never both: a config with `issuer` and any token is refused at start.
-`aip.server.access` is all of it, and the only module that uses the JWT library.
+Nothing about a caller is stored or kept between requests; the key cache is all the server
+remembers. `aip.server.access` is all of it, and the only module that uses the JWT library
+(`pyjwt`, imported only when `issuer` is set).
 
 **On such a server the roles in the pass decide every call**, by the name of the procedure the
 call touches. There are three, they add up, and nothing takes a permission away:
@@ -180,7 +199,9 @@ someone running a bundle file they already hold.
 was posted with, written into the record whatever the client sent, and `null` on an open server.
 On a server with an identity provider `user` is the name in the caller's pass
 (`preferred_username`, else `email`, else `sub`), and `user_id` is beside it: the pass's `sub`,
-which stays the same when the name changes. No other server writes a `user_id`.
+which stays the same when the name changes. No other server writes a `user_id`. A service
+account's pass is read the same way, so its runs carry the name the provider gives the account
+(`service-account-<client>` on Keycloak).
 `agent_version` is beside them when the client gave one (`aip mcp` sends the MCP client's own
 version): it is kept on the run and shown with it, and runs are filtered by `agent` alone.
 
@@ -375,8 +396,11 @@ does here, with no server. `since` is a date or a timestamp a run started at or 
 `--example-config` prints it. Precedence: flags, the environment (a `.env` is loaded into it
 without overriding), the file, defaults (`src/aip/server/config.py`). `[server]` is the listener
 (`host`, `port`, `token`, `read_token`, `localhost_open`, `log_level`, `allow_origins`),
-`[tokens]` names people, `[backend]` picks the store (`kind = "relate"` with `path`, or `"neo4j"`
-with `uri`, `user`, `password`, `database`). A file that still says `kind = "filesystem"` is
+`[tokens]` names people, `[access]` names an identity provider in place of the tokens (`issuer`,
+`audience`, `client_id`, `roles_claim`, and the table `[access.roles]`, a provider's role names
+onto AIP's; section 2), `[backend]` picks the store (`kind = "relate"` with `path`, or `"neo4j"`
+with `uri`, `user`, `password`, `database`). A file with both `issuer` and a token is refused
+with one sentence saying to choose one. A file that still says `kind = "filesystem"` is
 refused with where the store is now; keys an older `aip` wrote that change nothing
 (`server.inspector`, `backend.root`, `backend.cache_dir`) are ignored with a warning.
 

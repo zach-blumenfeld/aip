@@ -234,7 +234,7 @@ Every run writes its files on the machine that ran it. Point the client at a ser
 
 Every step, answer and pause is recorded against the exact bundle that ran.
 
-- **`aip audit`** runs named queries over the record, such as which routes fired their confidence check, which scripts failed and which branches no run took, or your own Cypher.
+- **`aip audit`** runs named queries over the record, such as which routes fired their confidence check, which scripts failed and which branches no run took.
 - **The console** draws the record over the step graph: how many runs took each edge, one run's path, every decision's confidence, and the history by procedure, agent and user.
 - **`aip export runs`** writes the runs and the procedures they ran into one file that anyone can query with no server.
 
@@ -317,7 +317,7 @@ export NEO4J_PASSWORD=<password>
 aip server --backend neo4j --uri neo4j+s://xxxxxxxx.databases.neo4j.io --user neo4j
 ```
 
-[Share Across Teams](docs/deploying.md#share-across-teams) has the steps, and what running one server for everyone adds: named tokens, so the record says who made each run, and the database password in one place.
+[Share Across Teams](docs/deploying.md#share-across-teams) has the steps, and what running one server for everyone adds: named tokens, so the record says who made each run, the database password in one place, and, with an identity provider, roles that decide who may run, publish and audit each procedure.
 
 ## Research and Evidence So Far
 
