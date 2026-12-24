@@ -1,4 +1,5 @@
-import { consoleConfig, wakeServer } from "./console";
+import { consoleConfig, launcherPass, wakeServer } from "./console";
+import { SignIn } from "./signin.ts";
 import type {
   ApiErrorBody, AuditRow, BundleFile, BundleGraph, BundleRow, CatalogEntry, Description, NamedQuery, RunRecord, RunSummary, SearchHit,
 } from "./types";
@@ -21,6 +22,15 @@ export function setToken(token: string | null): void {
   else sessionStorage.removeItem(TOKEN_KEY);
 }
 
+let signedIn: SignIn | null = null;
+
+/** The page's sign-in to a server with an identity provider (api/signin.ts): the pass its calls carry, asked of
+ *  the launcher. On an open server or one with tokens it holds nothing and the token above is what is sent. */
+export function signIn(): SignIn {
+  signedIn ??= new SignIn(serverUrl(), launcherPass);
+  return signedIn;
+}
+
 export class ApiError extends Error {
   status: number;
   kind: string;
@@ -39,14 +49,17 @@ export function describe(e: unknown): string {
   return e instanceof ApiError ? `${e.kind}: ${e.message}` : e instanceof Error ? e.message : String(e);
 }
 
-/** Fetch with the bearer token; a non-2xx response becomes an ApiError from the envelope. A local server stops
- *  when idle (aip docs/server-design.md, The local server), so a request nothing answers asks the console's
- *  process to wake it and is sent once more. */
+/** Fetch with the pass of the page's sign-in, else the bearer token; a non-2xx response becomes an ApiError from
+ *  the envelope. A local server stops when idle (aip docs/server-design.md, The local server), so a request
+ *  nothing answers asks the console's process to wake it and is sent once more. A call answered 401 asks the
+ *  sign-in for the current pass (a pass runs out, and `aip login` may have been run since) and is sent once more
+ *  with it. */
 async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body) headers.set("Content-Type", "application/json");
-  const bearer = token();
+  const pass = signIn().snapshot().pass;
+  const bearer = pass ?? token();
   if (bearer) headers.set("Authorization", `Bearer ${bearer}`);
   let res: Response;
   try {
@@ -54,6 +67,13 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   } catch (e) {
     if (!(await wakeServer())) throw new ApiError(0, "unreachable", `nothing answers at ${serverUrl()} (${e instanceof Error ? e.message : String(e)})`);
     res = await fetch(serverUrl() + path, { ...init, headers });
+  }
+  if (res.status === 401) {
+    const renewed = await signIn().refused();
+    if (renewed !== null) {
+      headers.set("Authorization", `Bearer ${renewed}`);
+      res = await fetch(serverUrl() + path, { ...init, headers });
+    }
   }
   if (!res.ok) {
     let body: ApiErrorBody | null = null;

@@ -36,7 +36,7 @@ export function RecordSummary({ record }: { record: RunRecord }) {
       <dt>who</dt>
       <dd>
         agent <code data-testid="run-agent">{record.identity?.agent ?? "—"}</code> · session <code data-testid="run-session">{record.identity?.session ?? "—"}</code>
-        {" "}· user <code data-testid="run-user">{record.identity?.user ?? "—"}</code>
+        {" "}· user <code data-testid="run-user" title={record.identity?.user_id ? `id ${record.identity.user_id}` : undefined}>{record.identity?.user ?? "—"}</code>
       </dd>
       <dt>when</dt>
       <dd>started {when(record.started)}{record.finished ? <> · finished {when(record.finished)}</> : null}</dd>

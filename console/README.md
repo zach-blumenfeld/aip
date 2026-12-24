@@ -64,7 +64,23 @@ Routes are hash-based.
   (the address carries the filters); `#/runs/<id>` is **one run**: its path over the step graph,
   beside its record.
 - `#/audit` the server's **audit queries** as lists, with their parameters as filters.
-- `#/server` the console's server, and a bearer token for this tab.
+- `#/server` the console's server, and a bearer token for this tab; on a server with an identity
+  provider, who is signed in and their AIP roles in place of the token.
+
+### A server with an identity provider
+
+Such a server (aip's `docs/server-design.md`, Auth) wants a pass on every call: a short-lived token
+its identity provider signed. Sign in with the `aip` command on this machine, `aip login`, and start
+the console as usual: the page asks the launcher for the current pass (`GET /console/pass`, which
+runs `aip login --pass`), at the start and again whenever a call answers 401, and sends it on its own
+calls; the runs it starts go through the same `aip`, so they are yours too. The header shows who is
+signed in and their AIP roles as the server reads them (`GET /whoami`). The lists hold what those
+roles allow, and a call they do not allow shows the server's sentence, which names the role it
+needs. With nobody signed in the page says to run `aip login`. This needs aip 0.10.0 or newer.
+
+The launcher answers loopback callers only, as it always has, and anything on this machine that can
+reach it can start runs as you; from 0.10 it can also read your pass. On a machine you share with
+people you do not trust, do not leave a console running.
 
 ### The step graph
 
@@ -193,7 +209,11 @@ answers from marks in the text it is given (`[angry]` picks a label, `[unsure]` 
 confidence, `[break:WORD]` fails the questions that mention WORD); `e2e/agent.mjs`, a stand-in agent
 model (Chat Completions) that answers `build_procedure`'s and `edit_procedure`'s tasks from a
 script, writing a support-inbox procedure and then adding a step to it; an `aip server` on a Relate store
-under `.aip-e2e/`; the console against it; and the console on the first revision's folder. Global
+under `.aip-e2e/`; the console against it; and the console on the first revision's folder. Three more
+are for a server with an identity provider (`access.spec.ts`, the `access` project): a stand-in
+provider (`../tests/provider.py`, which signs passes with a key it makes and approves every sign-in as
+`zach`, a runner of `lending_*`), a second `aip server` whose config names it, and a console against
+that server whose `aip` keeps its sign-in in a config file under `.aip-e2e/`. Global
 setup publishes the procedures. The CLI runs with its own `AIP_HOME` and no `AIP_CONFIG`, so nothing
 on your machine changes what the specs see.
 

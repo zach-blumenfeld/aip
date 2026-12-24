@@ -55,6 +55,8 @@ td.when { white-space: nowrap; font-size: 0.9rem; opacity: 0.8; }
 .top-nav { display: flex; gap: 0.75rem; font-size: 0.9rem; }
 .top-nav a { color: inherit; opacity: 0.75; }
 .server-link { margin-left: auto; text-decoration: none; }
+.signed-in { text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+.sign-in { max-width: 50rem; }
 button.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 
 .status-tag { font-size: 0.8rem; border-radius: 999px; padding: 0 0.5rem; border: 1px solid currentColor; white-space: nowrap; }

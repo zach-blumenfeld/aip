@@ -33,6 +33,10 @@
 //   GET  /console/record?run_id=  `aip runs <run_id> --json`: the run, from this machine's run file or the server
 //   GET  /console/runs            `aip runs --json`; in folder mode, this machine's runs of the folder
 //   POST /console/wake            starts the local server when the console's server is `aip config server local`
+//   GET  /console/pass            `aip login --pass`: {pass}, the pass of whoever is signed in to the console's server with
+//                                 the `aip` command, renewed if it was about to run out; {pass: null, message} when nobody
+//                                 is. For a server with an identity provider (aip#55): the page sends it on its own calls,
+//                                 and asks at start and again when a call answers 401. Needs aip 0.10.0 or newer
 //   A `ref` of `bundle:<id>` names a draft the Studio saved in this process: the bundle `studio/save` compiled, run as
 //   its .rl file (the run is recorded against that draft). /console/procedure, /console/run and /console/agent take it.
 //   POST /console/studio/open     {files: [{path, text | base64, mode}], name?} -> {workspace}: a folder holding a bundle's
@@ -80,6 +84,10 @@ import { fileURLToPath } from "node:url";
 /** The oldest `aip` this console speaks to: 0.9.0, language 0.9: bundles, `aip run` of a folder or a name,
  *  pauses that carry tasks, `aip runs <id> --json`, `aip compile --json` (aip docs/cli-json.md). */
 export const MINIMUM_AIP = "0.9.0";
+
+/** The oldest `aip` that signs in to a server with an identity provider (`aip login`, and `aip login --pass`, which
+ *  `/console/pass` runs). Only such a server needs it, and only a 0.10.0 server is one. */
+export const PASS_AIP = "0.10.0";
 
 /** Who the console's runs are recorded as (`aip run --agent`), and the Studio's: build_procedure and edit_procedure. */
 export const AGENT = "console";
@@ -347,6 +355,19 @@ function aip(setup, args, input) {
 /** What a failed `aip` said, for an error envelope. */
 function said(out, what) {
   return (out.stderr.trim() || out.stdout.trim() || `${what} exited with ${out.status}`).replace(/^aip: /, "");
+}
+
+/** What `/console/pass` answers, given how `aip login --pass` ended: `{pass}` when it printed one (and nothing else, on
+ *  one line), else `{pass: null, message}` with what it said: nobody signed in, the sign-in ended (`signed out: run
+ *  \`aip login\``), or an `aip` too old to know the command. Exported for the launcher's test. */
+export function passOf(out) {
+  const printed = out.stdout.trim();
+  if (out.status === 0 && /^\S+$/.test(printed)) return { pass: printed };
+  if (out.status === 2 || out.status === null) {
+    return { pass: null, message: `this console's \`aip\` cannot say who is signed in (${said(out, "aip login --pass").split("\n").pop()}); ` +
+                                  `signing in to a server with an identity provider needs aip ${PASS_AIP} or newer` };
+  }
+  return { pass: null, message: said(out, "aip login --pass") };
 }
 
 // ------------------------------------------------------------------ the Studio's folders
@@ -721,6 +742,10 @@ function handler(setup, port) {
           if (out.status !== 0) return problem(res, 422, "invalid_input", said(out, `aip ${command.join(" ")}`));
         }
         return json(res, 200, parseModels(aip(setup, ["config"]).stdout));
+      }
+      if (route === "GET /console/pass") {
+        if (setup.mode !== "server") return problem(res, 404, "not_found", "a folder has no server to sign in to");
+        return json(res, 200, passOf(aip(setup, ["login", "--pass"])));
       }
       if (route === "POST /console/wake") {
         if (!setup.local) return problem(res, 404, "not_found", "the console's server is not a local one");

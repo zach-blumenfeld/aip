@@ -13,6 +13,11 @@
 //                    v1 with one description reworded: another bundle, never published, so its runs are a draft's
 //   store/ home/ work/ work-folder/
 //                    the server's store, the CLI's run files and bundle cache, and the two consoles' working directories
+//   teams/lending_loan_review, teams/lending_refund, teams/hr_onboarding
+//                    fixed-policy under two teams' names, for the server with an identity provider (access.spec.ts)
+//   access-server.toml, access-store/ home-access/ work-access/
+//                    that server's config, its `[access]` naming the stand-in provider (AIP_E2E_ISSUER and
+//                    AIP_E2E_AUDIENCE, which playwright.config.ts sets), its store, and its console's CLI files
 // The diff spec reads the policy lines from e2e/aip.ts, which repeats them.
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -75,7 +80,7 @@ function replaced(file, from, to) {
 }
 
 rmSync(E2E, { recursive: true, force: true });
-for (const dir of ["bin", "store", "home", "work", "work-folder"]) mkdirSync(path.join(E2E, dir), { recursive: true });
+for (const dir of ["bin", "store", "home", "work", "work-folder", "access-store", "home-access", "work-access"]) mkdirSync(path.join(E2E, dir), { recursive: true });
 
 const aip = path.join(E2E, "bin", "aip");
 writeFileSync(aip, `#!/bin/sh\nexec uv run --quiet --project "${repo}" aip "$@"\n`);
@@ -101,5 +106,17 @@ replaced(path.join(draft, "procedure.aip"), OLD_DESCRIPTION, NEW_DESCRIPTION);
 const model = copy("billing-support", "billing-support");
 writeFileSync(path.join(model, "scripts", "escalate.py"), ESCALATE);
 for (const example of ["fixed-policy", "dynamic-policy", "ticket-triage"]) copy(example, example);
+
+// A group of procedures is a shared name prefix (aip#55): the same example under each team's names.
+for (const name of ["lending_loan_review", "lending_refund", "hr_onboarding"]) {
+  replaced(path.join(copy("fixed-policy", "teams", name), "procedure.aip"), "\nProcedure fixed_policy\n", `\nProcedure ${name}\n`);
+}
+
+const issuer = process.env.AIP_E2E_ISSUER, audience = process.env.AIP_E2E_AUDIENCE;
+if (!issuer || !audience) {
+  console.error("prepare: AIP_E2E_ISSUER and AIP_E2E_AUDIENCE name the stand-in identity provider; playwright.config.ts sets them");
+  process.exit(1);
+}
+writeFileSync(path.join(E2E, "access-server.toml"), `[access]\nissuer = ${JSON.stringify(issuer)}\naudience = ${JSON.stringify(audience)}\n`);
 
 console.log(`prepare: ${E2E} ready (aip from ${repo})`);

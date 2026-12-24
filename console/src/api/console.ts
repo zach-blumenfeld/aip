@@ -4,6 +4,7 @@
 // the server directly (api/client.ts). The CLI's JSON is the contract of aip's docs/cli-json.md.
 
 import type { Graph } from "../graph/bundle.ts";
+import type { PassAnswer, PassSource } from "./signin.ts";
 import type { Description, PassRef, RunErrorBody, RunRecord, RunSummary, Task } from "./types";
 
 /** `GET /console/config`. */
@@ -54,6 +55,13 @@ export async function wakeServer(): Promise<boolean> {
   if (!loaded || !loaded.local) return false;
   try { return (await post("/console/wake", {})).ok; } catch { return false; }
 }
+
+/** Where this page gets its pass for a server with an identity provider (api/signin.ts): the launcher, which asks
+ *  the `aip` command on this machine for the one `aip login` keeps (`GET /console/pass`). */
+export const launcherPass: PassSource = {
+  how: "run `aip login` in a terminal on this machine",
+  current: () => getJson<PassAnswer>("/console/pass"),
+};
 
 /** This browser tab's session id, the `session` of the runs it starts and answers: history filters by it. */
 export function sessionId(): string {

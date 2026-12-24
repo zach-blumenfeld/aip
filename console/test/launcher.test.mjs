@@ -2,7 +2,7 @@
 // The lines below are the ones aip 0.9.0 prints (src/aip/client/cli.py in this repository).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AGENT, MAX_MODEL_ANSWERS, MINIMUM_AIP, STUDIO_AGENT, STUDIO_PERSON, compareVersions, nextOf, parseConfiguredServer, parseModels, parseVersionLine, versionKey } from "../bin/aip-console.mjs";
+import { AGENT, MAX_MODEL_ANSWERS, MINIMUM_AIP, PASS_AIP, STUDIO_AGENT, STUDIO_PERSON, compareVersions, nextOf, parseConfiguredServer, parseModels, parseVersionLine, passOf, versionKey } from "../bin/aip-console.mjs";
 
 test("the version line is 0.9's: `aip <version> language <language>`", () => {
   assert.deepEqual(parseVersionLine("aip 0.9.0 language 0.9\n"), { version: "0.9.0", language: "0.9" });
@@ -94,4 +94,19 @@ test("a driven run: the model answers every pause but a person's step, and the s
                    { final: paused("summarize", { answerer: { person: false, reason: "aip agent needs a chat model" } }) });
   // A bound on the model's answers per stream.
   assert.equal(nextOf(paused("summarize"), [], null, MAX_MODEL_ANSWERS).final.answerer.person, false);
+});
+
+test("the pass `aip login --pass` printed is the page's, and anything else is why there is none", () => {
+  assert.equal(PASS_AIP, "0.10.0");
+  assert.deepEqual(passOf({ status: 0, stdout: "eyJhbGciOi.eyJzdWIiOi.c2ln\n", stderr: "" }), { pass: "eyJhbGciOi.eyJzdWIiOi.c2ln" });
+  assert.deepEqual(passOf({ status: 1, stdout: "", stderr: "aip: not signed in: run `aip login`\n" }),
+                   { pass: null, message: "not signed in: run `aip login`" });
+  assert.deepEqual(passOf({ status: 1, stdout: "", stderr: "aip: signed out: run `aip login`\n" }),
+                   { pass: null, message: "signed out: run `aip login`" });
+  // Exit 0 with more than a pass on stdout is not one: nothing but a pass is ever handed to the page.
+  assert.equal(passOf({ status: 0, stdout: "two words\n", stderr: "" }).pass, null);
+  // An aip from before 0.10.0 does not know the option.
+  const old = passOf({ status: 2, stdout: "", stderr: "usage: aip login [-h]\naip login: error: unrecognized arguments: --pass\n" });
+  assert.equal(old.pass, null);
+  assert.match(old.message, /unrecognized arguments: --pass.*needs aip 0\.10\.0 or newer/);
 });

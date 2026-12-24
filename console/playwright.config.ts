@@ -1,7 +1,11 @@
 import { defineConfig } from "@playwright/test";
-import { AGENT_MODEL, AGENT_MODEL_PORT, AIP_PORT, AIP_REPO, CLI_ENV, CONSOLE_PORT, FIRST_REVISION_DIR, FOLDER_PORT, FOLDER_WORKDIR, MODEL, MODEL_PORT, SERVER, STORE, WORKDIR } from "./e2e/aip";
+import {
+  ACCESS_AIP_PORT, ACCESS_CLI_ENV, ACCESS_CONSOLE_PORT, ACCESS_SERVER, ACCESS_SERVER_CONFIG, ACCESS_STORE, ACCESS_WORKDIR, AGENT_MODEL,
+  AGENT_MODEL_PORT, AIP_PORT, AIP_REPO, AUDIENCE, CLI_ENV, CONSOLE_PORT, FIRST_REVISION_DIR, FOLDER_PORT, FOLDER_WORKDIR, ISSUER, MODEL,
+  MODEL_PORT, PROVIDER_PORT, PUBLISHER, RUNNER, RUNNER_ROLES, SERVER, STORE, WORKDIR,
+} from "./e2e/aip";
 
-// Five processes, started in order:
+// Eight processes, started in order:
 //   1. e2e/model.mjs, a decision model with the TypeSafe API shape that answers from marks in the text, and
 //      e2e/agent.mjs, a stand-in chat model for `aip agent --answer` (Chat Completions) that answers the console's
 //      driven runs (the Studio's, the Run button's) from a script
@@ -9,8 +13,12 @@ import { AGENT_MODEL, AGENT_MODEL_PORT, AIP_PORT, AIP_REPO, CLI_ENV, CONSOLE_POR
 //      (AIP_REPO, default `..`) starts on a Relate store under .aip-e2e/store
 //   3. the console against that server (bin/aip-console.mjs --server), the way `npx aip-console` runs it
 //   4. the console in folder mode, over the first revision's folder, with no server
-// Global setup then publishes the procedures. The `console` project runs every spec but folder.spec.ts
-// against (3); the `folder` project runs folder.spec.ts against (4).
+//   5. a stand-in identity provider (the aip repo's tests/provider.py), a second `aip server` whose config names
+//      it (`[access]`: every call needs a pass the provider signed, and roles decide it), and a console against
+//      that server, whose `aip` has a config file of its own for `aip login` to keep the sign-in in (aip#55)
+// Global setup then publishes the procedures. The `console` project runs every spec but folder.spec.ts and
+// access.spec.ts against (3); the `folder` project runs folder.spec.ts against (4); the `access` project runs
+// access.spec.ts against (5).
 //
 // The server also reads a config file beside the client's (AIP_CONFIG moves both) and the environment;
 // the specs assume a server with no tokens, so neither may leak in from this machine.
@@ -29,8 +37,9 @@ export default defineConfig({
     channel: process.env.PLAYWRIGHT_CHANNEL,
   },
   projects: [
-    { name: "console", testIgnore: /folder\.spec\.ts/, use: { baseURL: `http://localhost:${CONSOLE_PORT}/` } },
+    { name: "console", testIgnore: /(folder|access)\.spec\.ts/, use: { baseURL: `http://localhost:${CONSOLE_PORT}/` } },
     { name: "folder", testMatch: /folder\.spec\.ts/, use: { baseURL: `http://localhost:${FOLDER_PORT}/` } },
+    { name: "access", testMatch: /access\.spec\.ts/, use: { baseURL: `http://localhost:${ACCESS_CONSOLE_PORT}/` } },
   ],
   // In CI the list is the log a reader opens, and the annotations mark the failures on the commit.
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
@@ -50,7 +59,7 @@ export default defineConfig({
     {
       command: `node e2e/prepare.mjs && npm run build && ` +
         `uv run --project "${AIP_REPO}" aip server --backend relate --path "${STORE}" --port ${AIP_PORT}`,
-      env: isolated,
+      env: { ...isolated, AIP_E2E_ISSUER: ISSUER, AIP_E2E_AUDIENCE: AUDIENCE },
       url: `${SERVER}/health`,
       reuseExistingServer: false,
       stdout: "pipe",
@@ -67,6 +76,31 @@ export default defineConfig({
       command: `node bin/aip-console.mjs "${FIRST_REVISION_DIR}" --port ${FOLDER_PORT} --workdir "${FOLDER_WORKDIR}"`,
       env: CLI_ENV,
       url: `http://localhost:${FOLDER_PORT}/console/config`,
+      reuseExistingServer: false,
+      stdout: "pipe",
+    },
+    {
+      // Every device code is approved as the runner, so `aip login` in a spec signs in at once.
+      command: `uv run --project "${AIP_REPO}" python "${AIP_REPO}/tests/provider.py" --port ${PROVIDER_PORT} --audience ${AUDIENCE} ` +
+        `--user "${RUNNER}=${RUNNER_ROLES.join(",")}" --client "${PUBLISHER.id}:${PUBLISHER.secret}=${PUBLISHER.roles.join(",")}" --approve ${RUNNER}`,
+      url: `${ISSUER}/.well-known/openid-configuration`,
+      reuseExistingServer: false,
+      stdout: "pipe",
+      timeout: 120_000,
+    },
+    {
+      // Started after (2), whose prepare.mjs wrote the config.
+      command: `uv run --project "${AIP_REPO}" aip server --backend relate --path "${ACCESS_STORE}" --port ${ACCESS_AIP_PORT}`,
+      env: { AIP_CONFIG: CLI_ENV.AIP_CONFIG, AIP_SERVER_CONFIG: ACCESS_SERVER_CONFIG },
+      url: `${ACCESS_SERVER}/health`,
+      reuseExistingServer: false,
+      stdout: "pipe",
+      timeout: 120_000,
+    },
+    {
+      command: `node bin/aip-console.mjs --server ${ACCESS_SERVER} --port ${ACCESS_CONSOLE_PORT} --workdir "${ACCESS_WORKDIR}"`,
+      env: ACCESS_CLI_ENV,
+      url: `http://localhost:${ACCESS_CONSOLE_PORT}/console/config`,
       reuseExistingServer: false,
       stdout: "pipe",
     },

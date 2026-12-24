@@ -91,6 +91,7 @@ unless forced (`aip run name@rev --force`). Publishing its bundle again brings i
 | `GET /audit` | the audit queries, the built-ins of `aip.server.audit`: each `query`, `description`, `builtin` (always true), `needs` (parameters it cannot run without) and `path` |
 | `GET /audit/{query}?name=&agent=&session=&user=&draft=&window=&limit=&repeats=&key=` | one query's rows (section 4). `name` is a procedure's name or a pattern, in which `*` stands for any run of characters (`lending_*`). On a server with an identity provider, `X-AIP-Covered` lists the procedure names the answer covers when the caller's roles left out some of what was asked (section 4) |
 | `GET /export/runs?name=&since=&agent=&session=&user=&draft=` | one Relate file holding the runs that match and the procedures they ran (`aip export runs`); `X-AIP-Runs`, `X-AIP-Procedures` and `X-AIP-Bundles` count them (a procedure's revisions and drafts are a bundle each); 404 when no run matches. `name` is a name or a pattern, and `X-AIP-Covered` is sent, as for an audit query |
+| `GET /whoami` | who the server takes the caller for: `{"user", "user_id", "roles"}`. On a server with an identity provider, the name and the id from the pass and the caller's AIP roles (those starting `aip:`, after `roles_claim` and the `[access.roles]` map are applied), which is how the console shows who is signed in without reading the pass itself. With tokens, `user` is the token's name or null and the rest are null; an open server answers three nulls |
 | `GET /health` | `{"aip", "language", "backend", "local"}`, with no token: how a client tells an aip server from whatever else answers on a port. A local server (section 6) adds its `pid`, and a server with an identity provider adds `access`, `{"issuer", "client_id"}`: where a client signs in, and as which application |
 
 **An upload is read as a bundle is read anywhere** (`aip.compiler.read_bundle`): every file's
@@ -147,6 +148,7 @@ cannot work without `assist`. The scopes of a token are not looked at here.
 | Call | What it needs |
 |---|---|
 | `GET /health` | nothing |
+| `GET /whoami` | a pass |
 | `GET /catalog`, `GET /catalog/search`, `GET /bundles` | a pass. The list holds what the caller may run or audit, all of it for `aip:publish`, and always the built-ins |
 | `GET /catalog/{ref}`, its `.rl`, `GET /catalog/{ref}/graph` | run or audit on the name, or `aip:publish`, or a built-in |
 | `GET /bundles/{bundle_id}`, its `.rl`, its graph | the same, on the name of that bundle's procedure |

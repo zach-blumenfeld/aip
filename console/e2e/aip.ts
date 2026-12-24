@@ -9,6 +9,11 @@ export const MODEL_PORT = Number(process.env.MODEL_E2E_PORT ?? 8766);
 export const AGENT_MODEL_PORT = Number(process.env.AGENT_MODEL_E2E_PORT ?? 8767);
 export const CONSOLE_PORT = Number(process.env.CONSOLE_E2E_PORT ?? 5174);
 export const FOLDER_PORT = Number(process.env.FOLDER_E2E_PORT ?? 5175);
+/** The server with an identity provider (aip#55), the stand-in provider it trusts (the aip repo's tests/provider.py,
+ *  run as a process) and the console against that server: access.spec.ts. */
+export const PROVIDER_PORT = Number(process.env.PROVIDER_E2E_PORT ?? 8768);
+export const ACCESS_AIP_PORT = Number(process.env.ACCESS_AIP_E2E_PORT ?? 8769);
+export const ACCESS_CONSOLE_PORT = Number(process.env.ACCESS_CONSOLE_E2E_PORT ?? 5176);
 export const SERVER = `http://localhost:${AIP_PORT}`;
 export const MODEL = `http://127.0.0.1:${MODEL_PORT}`;
 /** The stand-in chat model `aip agent --answer` asks (e2e/agent.mjs) when the console drives a run, which answers
@@ -75,6 +80,49 @@ export function aip(args: string[], input?: unknown, who: { agent?: string; sess
     if (out.stdout && out.status === 1) return out.stdout;   // an error object: the caller reads it
     throw e;
   }
+}
+
+// ------------------------------------------------------------------ the server with an identity provider
+
+/** The provider's address, as its passes name it and the server's `[access] issuer` has it. */
+export const ISSUER = `http://127.0.0.1:${PROVIDER_PORT}`;
+export const AUDIENCE = "aip";
+export const ACCESS_SERVER = `http://localhost:${ACCESS_AIP_PORT}`;
+export const ACCESS_STORE = path.join(E2E, "access-store", "store.rl");
+/** The server's config, with `[access]` (e2e/prepare.mjs writes it from AIP_E2E_ISSUER and AIP_E2E_AUDIENCE). */
+export const ACCESS_SERVER_CONFIG = path.join(E2E, "access-server.toml");
+export const ACCESS_WORKDIR = path.join(E2E, "work-access");
+
+/** Who the provider knows. `zach` runs the lending team's procedures and nothing else, and is who every device code
+ *  is approved as, so `aip login` signs in as zach at once; `robot` is a service account that publishes. Its secret
+ *  is the stand-in provider's, made up here: nothing real accepts it. */
+export const RUNNER = "zach";
+export const RUNNER_ROLES = ["aip:run:lending_*"];
+export const PUBLISHER = { id: "robot", secret: "its-secret", roles: ["aip:publish"] };
+
+/** Two teams' procedures, by name: the lending team's, which zach may run, and one of HR's, which zach may not see. */
+export const LENDING = ["lending_loan_review", "lending_refund"];
+export const HR = "hr_onboarding";
+export const BUILTINS = ["assist", "build_procedure", "edit_procedure", "make_procedure"];
+export const teamFolder = (name: string) => path.join(E2E, "teams", name);
+
+/** The CLI's environment at the console that faces the server with the identity provider: its own config file, which is
+ *  where `aip login` keeps the sign-in (and which starts out absent: nobody signed in), and its own run files. */
+export const ACCESS_CLI_ENV = {
+  ...CLI_ENV,
+  AIP_HOME: path.join(E2E, "home-access"),
+  AIP_CONFIG: path.join(E2E, "access-config.json"),
+};
+
+/** `aip <args>` against the server with the identity provider: as whoever is signed in at that console (`aip login`,
+ *  `aip logout`), or with `account`, as that service account and nothing kept. Stdout; a failure throws with stderr. */
+export function accessAip(args: string[], account?: { id: string; secret: string }): string {
+  return execFileSync(path.join(BIN, "aip"), args, {
+    cwd: ACCESS_WORKDIR,
+    env: { ...process.env, ...ACCESS_CLI_ENV, AIP_SERVER: ACCESS_SERVER, AIP_AGENT: "e2e",
+           ...(account ? { AIP_CLIENT_ID: account.id, AIP_CLIENT_SECRET: account.secret, AIP_CONFIG: path.join(E2E, "no-config.json") } : {}) },
+    encoding: "utf8",
+  });
 }
 
 type Json = Record<string, unknown>;

@@ -1,4 +1,4 @@
-import { AGENT, BILLING, DYNAMIC, FIRST_REVISION_DIR, FIXED, SECOND_REVISION_DIR, TRIAGE, aip, folderOf } from "./aip";
+import { AGENT, BILLING, DYNAMIC, FIRST_REVISION_DIR, FIXED, HR, LENDING, PUBLISHER, SECOND_REVISION_DIR, TRIAGE, accessAip, aip, folderOf, teamFolder } from "./aip";
 
 // Runs after Playwright has started the servers (and e2e/prepare.mjs has written the folders). Publishing
 // merges a bundle by its id, so the same folder always lands on the same revision: v1 then v2 fixes which
@@ -14,4 +14,11 @@ export default async function globalSetup(): Promise<void> {
   publish(folderOf("fixed-policy"), `${FIXED}@1`);
   publish(folderOf("dynamic-policy"), `${DYNAMIC}@1`);
   publish(folderOf("ticket-triage"), `${TRIAGE}@1`);
+
+  // The server with an identity provider: a service account that may publish puts two teams' procedures there.
+  // Nobody is signed in at its console yet (access.spec.ts starts there).
+  for (const name of [...LENDING, HR]) {
+    const out = accessAip(["publish", teamFolder(name)], PUBLISHER).trim();
+    if (!out.startsWith(`${name}@1`)) throw new Error(`publishing ${name} as the service account should have printed ${name}@1…, and printed:\n${out}`);
+  }
 }

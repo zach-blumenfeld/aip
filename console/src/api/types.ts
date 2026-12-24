@@ -102,7 +102,9 @@ export interface ApiErrorBody { error: { kind: string; message: string; location
 
 // ------------------------------------------------------------------ the run record
 
-export interface Identity { agent: string | null; session: string | null; user: string | null }
+/** `user_id` is on a run recorded by a server with an identity provider: the id in the caller's pass, which stays
+ *  the same when their name changes. */
+export interface Identity { agent: string | null; session: string | null; user: string | null; user_id?: string | null }
 
 /** One enclosing loop of an entry or a task, and which pass of it. */
 export interface PassRef { loop: string; pass: number }
