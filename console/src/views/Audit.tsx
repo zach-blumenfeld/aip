@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, describe, type AuditFilter } from "../api/client";
-import type { AuditQuery, AuditRow, CatalogEntry } from "../api/types";
+import type { AuditRow, CatalogEntry, NamedQuery } from "../api/types";
 import { href, navigate } from "../router";
 
 const DEFAULT_WINDOW = 100;
@@ -9,7 +9,7 @@ const DEFAULT_LIMIT = 50;
 /** The audit queries of `GET /audit`, each answered by `GET /audit/{query}` and shown as a list
  *  (aip docs/server-design.md, Audit). The filters are the queries' parameters. */
 export function Audit({ name }: { name?: string }) {
-  const [queries, setQueries] = useState<AuditQuery[] | null>(null);
+  const [queries, setQueries] = useState<NamedQuery[] | null>(null);
   const [names, setNames] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [window, setWindow] = useState(DEFAULT_WINDOW);
@@ -20,14 +20,10 @@ export function Audit({ name }: { name?: string }) {
   const [draft, setDraft] = useState("");
   const [key, setKey] = useState("");
 
-  const reload = useCallback(() => {
-    api.audit().then(setQueries).catch((e: unknown) => setError(describe(e)));
-  }, []);
-
   useEffect(() => {
-    reload();
+    api.audit().then(setQueries).catch((e: unknown) => setError(describe(e)));
     api.catalog().then((all: CatalogEntry[]) => setNames(all.map((c) => c.name))).catch(() => setNames([]));
-  }, [reload]);
+  }, []);
 
   const filter: AuditFilter = {
     name, window, limit, agent: agent.trim() || undefined, session: session.trim() || undefined, user: user.trim() || undefined,
@@ -41,7 +37,8 @@ export function Audit({ name }: { name?: string }) {
         What the record and the catalog say. Every run is local to the client that made it, which posts where it stopped: what
         each decision's model answered and how sure it was, which checks fired, who answered each task, how each loop ended.
         The first queries read the most recent runs that match the filters; the rest read the revision each published name
-        resolves to. Pin and retire are on each procedure's page.
+        resolves to. These are the queries a server answers; for a question of your own, <code>aip export runs</code> writes
+        the runs and the procedures they ran as one file to query. Pin and retire are on each procedure's page.
       </p>
       <div className="filters" data-testid="audit-filters">
         <label>procedure{" "}
@@ -74,60 +71,8 @@ export function Audit({ name }: { name?: string }) {
 
       {error && <p className="error" role="alert">{error}</p>}
       {!error && queries === null && <p className="muted">Loading the queries…</p>}
-      {queries?.map((q) => <QueryList key={q.query} query={q} filter={filter} onRemoved={reload} />)}
-      {queries !== null && <AddQuery onStored={reload} />}
+      {queries?.map((q) => <QueryList key={q.query} query={q} filter={filter} />)}
     </article>
-  );
-}
-
-type Saving = { kind: "idle" } | { kind: "busy" } | { kind: "error"; message: string };
-
-/** Keep a query of your own: it runs on the server in a transaction that is never committed, with the same
- *  parameters the built-ins get, and appears in the list above. Needs the publish scope. */
-function AddQuery({ onStored }: { onStored: () => void }) {
-  const [query, setQuery] = useState("");
-  const [description, setDescription] = useState("");
-  const [cypher, setCypher] = useState("");
-  const [saving, setSaving] = useState<Saving>({ kind: "idle" });
-  const ready = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(query) && cypher.trim().length > 0 && saving.kind !== "busy";
-
-  const store = () => {
-    setSaving({ kind: "busy" });
-    api.storeAuditQuery(query, { description, cypher })
-      .then(() => { setSaving({ kind: "idle" }); setQuery(""); setDescription(""); setCypher(""); onStored(); })
-      .catch((e: unknown) => setSaving({ kind: "error", message: describe(e) }));
-  };
-
-  return (
-    <section className="query add-query" data-testid="add-query" data-state={saving.kind}>
-      <h2>Add a query</h2>
-      <p className="muted">
-        Cypher over the store (the graph is in aip's <code>docs/language/queries.md</code>), kept on the server and run read-only
-        whenever this page asks. It may use <code>$name</code>, <code>$agent</code>, <code>$session</code>, <code>$user</code>,
-        <code> $draft</code>, <code>$window</code>, <code>$limit</code>, <code>$repeats</code>, <code>$key</code> and <code>$bundles</code> (the
-        ids of the resolved revisions), like the built-in queries.
-      </p>
-      <label className="field">
-        <span>name <span className="muted small">lowercase, digits and hyphens</span></span>
-        <input type="text" value={query} aria-label="query name" data-testid="query-name" disabled={saving.kind === "busy"}
-               onChange={(e) => setQuery(e.target.value.trim())} />
-      </label>
-      <label className="field">
-        <span>description</span>
-        <input type="text" value={description} aria-label="query description" data-testid="query-description"
-               disabled={saving.kind === "busy"} onChange={(e) => setDescription(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>cypher</span>
-        <textarea className="json" rows={Math.min(16, Math.max(4, cypher.split("\n").length + 1))} value={cypher}
-                  aria-label="cypher" data-testid="query-cypher" disabled={saving.kind === "busy"}
-                  onChange={(e) => { setCypher(e.target.value); if (saving.kind !== "busy") setSaving({ kind: "idle" }); }} />
-      </label>
-      <div className="actions">
-        <button type="button" disabled={!ready} data-testid="store-query" onClick={store}>Keep this query</button>
-      </div>
-      {saving.kind === "error" && <p className="error small" role="alert">{saving.message}</p>}
-    </section>
   );
 }
 
@@ -137,16 +82,10 @@ type Answer =
   | { kind: "rows"; rows: AuditRow[] }
   | { kind: "error"; message: string };
 
-function QueryList({ query, filter, onRemoved }: { query: AuditQuery; filter: AuditFilter; onRemoved: () => void }) {
+function QueryList({ query, filter }: { query: NamedQuery; filter: AuditFilter }) {
   const [answer, setAnswer] = useState<Answer>({ kind: "loading" });
-  const [removing, setRemoving] = useState<string | null>(null);   // an error message, or null
   // One string, so the effect runs when a parameter changes and not on every render.
   const asked = JSON.stringify(filter);
-
-  const remove = () => {
-    setRemoving(null);
-    api.removeAuditQuery(query.query).then(onRemoved).catch((e: unknown) => setRemoving(describe(e)));
-  };
 
   useEffect(() => {
     let live = true;
@@ -164,16 +103,9 @@ function QueryList({ query, filter, onRemoved }: { query: AuditQuery; filter: Au
   }, [query.query, query.needs, asked]);
 
   return (
-    <section className="query" data-testid="audit-query" data-query={query.query} data-state={answer.kind}
-             data-builtin={query.builtin ? "true" : "false"}>
-      <h2><code>{query.query}</code>{!query.builtin && <> <span className="status-tag" data-testid="stored-tag">stored</span></>}</h2>
+    <section className="query" data-testid="audit-query" data-query={query.query} data-state={answer.kind}>
+      <h2><code>{query.query}</code></h2>
       {query.description && <p className="muted">{query.description}</p>}
-      {!query.builtin && (
-        <div className="actions">
-          <button type="button" data-testid="remove-query" onClick={remove}>Remove this query</button>
-          {removing && <span className="error small" role="alert">{removing}</span>}
-        </div>
-      )}
       {answer.kind === "loading" && <p className="muted">Asking…</p>}
       {answer.kind === "needs" && <p className="muted" data-testid="needs">Give {answer.names.map((n) => <code key={n}>{n} </code>)} in the filters above to ask this one.</p>}
       {answer.kind === "error" && <p className="error" role="alert">{answer.message}</p>}

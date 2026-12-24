@@ -51,20 +51,13 @@ Over the revision each published name resolves to (`name` narrows it; the other 
   list from the key each pass gathered and the list the loop went over, so the walk goes through
   a `For` (three statements and a walk here, where the others are one statement each).
 
-**Stored queries.** `PUT /audit/{name}` with `{"description", "cypher"}` keeps a query of your
-own in the store, `DELETE /audit/{name}` removes it, and `GET /audit` lists them after the
-built-ins with `builtin: false`. A stored query is run like a built-in one, with the same
-parameters bound (`$name`, `$agent`, `$session`, `$user`, `$draft`, `$window`, `$limit`,
-`$repeats`, `$key`, and `$bundles`, the resolved bundle ids), in a transaction that is never
-committed, and its rows come back as the Cypher shapes them: a node it returns is a map
-`{"labels", "properties"}`, a relationship `{"type", "properties"}`. Its name is kebab-case and
-not a built-in's; Cypher with a writing clause, or that the engine cannot parse (it is planned
-with `EXPLAIN`, not run), is refused when it is stored.
+These are the only queries a server answers: it keeps none of anyone's own. A question they do
+not answer is asked of the file `aip export runs` writes, or of the database with its operator's
+leave (`docs/server-design.md`, Audit).
 """
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 JSON = dict[str, Any]
@@ -72,7 +65,6 @@ JSON = dict[str, Any]
 DEFAULT_WINDOW = 100
 DEFAULT_LIMIT = 50
 DEFAULT_REPEATS = 1
-STORED_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")          # like `slow-steps`
 SCRIPT_ERRORS = ["script_failed", "timeout", "requires_unmet"]
 
 # The runs a query looks at: the last `$window` that match the filters.
@@ -285,28 +277,20 @@ QUERIES: dict[str, tuple[str, Any, tuple[str, ...]]] = {
                 lineage, ("key",)),
 }
 
-WRITES = re.compile(r"\b(CREATE|MERGE|SET|DELETE|DETACH|REMOVE|DROP|FOREACH|LOAD\s+CSV)\b", re.IGNORECASE)
-_QUOTED = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"|`[^`]*`|//[^\n]*")
-
-
 class InvalidQuery(ValueError):
-    """A stored query that cannot be kept, or a query asked without a parameter it needs (422 over HTTP)."""
+    """A query asked without a parameter it needs (422 over HTTP)."""
 
 
-def listing(store: Any = None) -> list[JSON]:
-    """The rows of `GET /audit`: the built-ins, then the store's own queries."""
-    rows = [{"query": name, "description": description, "builtin": True, "needs": list(needs)}
+def listing() -> list[JSON]:
+    """The rows of `GET /audit`: the built-in queries, which are all there are."""
+    return [{"query": name, "description": description, "builtin": True, "needs": list(needs)}
             for name, (description, _, needs) in QUERIES.items()]
-    if store is not None:
-        rows += [{"query": q["name"], "description": q.get("description") or "", "builtin": False, "needs": []}
-                 for q in store.stored_queries()]
-    return rows
 
 
 def parameters(store: Any, name: str | None = None, agent: str | None = None, session: str | None = None, user: str | None = None,
                draft: bool | None = None, window: int = DEFAULT_WINDOW, limit: int = DEFAULT_LIMIT, repeats: int = DEFAULT_REPEATS,
                key: str | None = None) -> JSON:
-    """Every parameter a query is run with, built-in or stored: the caller's, `$bundles` (the
+    """Every parameter a query is run with: the caller's, `$bundles` (the
     resolved bundle ids) and `$script_errors`."""
     return dict(name=name, agent=agent, session=session, user=user, draft=draft, window=window, limit=limit, repeats=repeats,
                 key=key, bundles=store.resolved_bundles(name), script_errors=SCRIPT_ERRORS)
@@ -315,66 +299,20 @@ def parameters(store: Any, name: str | None = None, agent: str | None = None, se
 def run(store: Any, query: str, name: str | None = None, agent: str | None = None, session: str | None = None,
         user: str | None = None, draft: bool | None = None, window: int = DEFAULT_WINDOW, limit: int = DEFAULT_LIMIT,
         repeats: int = DEFAULT_REPEATS, key: str | None = None) -> list[JSON]:
-    """Rows of one named query over `store` (an `aip.server.store.Store`): a built-in, else one
-    the store keeps. `KeyError` for a name that is neither; `InvalidQuery` when a parameter the
-    query needs is missing."""
+    """Rows of one named query over `store` (an `aip.server.store.Store`). `KeyError` for a name
+    that is not a query; `InvalidQuery` when a parameter the query needs is missing."""
     params = parameters(store, name=name, agent=agent, session=session, user=user, draft=draft, window=window, limit=limit,
                         repeats=repeats, key=key)
-    if query in QUERIES:
-        _, statements, needs = QUERIES[query]
-        missing = [p for p in needs if params.get(p) is None]
-        if missing:
-            raise InvalidQuery(f"the audit query {query} needs {', '.join(missing)}")
-        if callable(statements):
-            return statements(store, params)[:limit]
-        rows = [row for cypher in statements for row in store.rows(cypher, **params)]
-        return rows[:limit]
-    stored = next((q for q in store.stored_queries() if q["name"] == query), None)
-    if stored is None:
+    if query not in QUERIES:
         raise KeyError(query)
-    return store.rows(stored["cypher"], **params)
+    _, statements, needs = QUERIES[query]
+    missing = [p for p in needs if params.get(p) is None]
+    if missing:
+        raise InvalidQuery(f"the audit query {query} needs {', '.join(missing)}")
+    if callable(statements):
+        return statements(store, params)[:limit]
+    rows = [row for cypher in statements for row in store.rows(cypher, **params)]
+    return rows[:limit]
 
 
-def save(store: Any, name: str, cypher: str, description: str = "") -> JSON:
-    """Keep a query in the store under `name`, replacing one of that name."""
-    if not STORED_NAME.fullmatch(name or ""):
-        raise InvalidQuery(f"a stored query's name is kebab-case (like slow-steps), not {name!r}")
-    if name in QUERIES:
-        raise InvalidQuery(f"{name} is a built-in audit query; store yours under another name")
-    if not isinstance(cypher, str) or not cypher.strip():
-        raise InvalidQuery("a stored query is its Cypher: send {\"cypher\": \"MATCH ... RETURN ...\", \"description\": \"...\"}")
-    wrote = WRITES.search(_QUOTED.sub("''", cypher))
-    if wrote:
-        raise InvalidQuery(f"an audit query only reads; this one has {wrote.group(1).upper()}")
-    try:                                    # planned, not run: Cypher that does not parse is refused now, not when it is asked
-        store.parses(cypher, **parameters(store))
-    except Exception as exc:
-        raise InvalidQuery(f"the query does not parse: {_as_written(str(exc))}") from exc
-    store.save_query(name, description or "", cypher)
-    return {"query": name, "description": description or "", "builtin": False}
-
-
-def _as_written(message: str) -> str:
-    """The engine's parse error without the `EXPLAIN` the check put before the query: where it
-    quotes the statement, the prefix goes, and the caret under it moves back with it."""
-    prefix = "EXPLAIN "
-    lines = message.splitlines()
-    for i, line in enumerate(lines):
-        at = line.find(prefix)
-        if at < 0:
-            continue
-        lines[i] = line[:at] + line[at + len(prefix):]
-        if i + 1 < len(lines) and lines[i + 1].strip() == "^" and lines[i + 1].startswith(" " * len(prefix)):
-            lines[i + 1] = lines[i + 1][len(prefix):]
-    return "\n".join(lines)
-
-
-def delete(store: Any, name: str) -> None:
-    """Remove a stored query; `KeyError` when the store keeps none of that name (a built-in cannot be removed)."""
-    if name in QUERIES:
-        raise InvalidQuery(f"{name} is a built-in audit query and cannot be removed")
-    if not store.delete_query(name):
-        raise KeyError(name)
-
-
-__all__ = ["DEFAULT_LIMIT", "DEFAULT_REPEATS", "DEFAULT_WINDOW", "QUERIES", "InvalidQuery", "delete", "listing", "parameters", "run", "save"]
+__all__ = ["DEFAULT_LIMIT", "DEFAULT_REPEATS", "DEFAULT_WINDOW", "QUERIES", "InvalidQuery", "listing", "parameters", "run"]

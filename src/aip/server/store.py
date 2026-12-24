@@ -15,7 +15,6 @@ and a bundle in an `.rl` are the same nodes and edges), and beside it the server
     (:Run)-[:HAS_ENTRY]->(:Entry {run_id, seq, step, kind, pass, at, seconds, ...})-[:THEN]->(:Entry)
     (:Entry)-[:AT]->(:Step | :Loop)                      the node of the bundle's graph the entry ran
     (:Entry)-[:GAVE]->(:Answer {name, value, confidence, source, ...})-[:ANSWERS]->(:Question | :Aggregation)
-    (:AuditQuery {name, description, cypher, stored_at})   a query someone stored (`aip.server.audit`)
 
 A bundle is merged by its id: storing one the store holds is a no-op. A `Bundle` with no
 `Revision` is a *draft* (uploaded so that runs of a folder or a file can be recorded);
@@ -56,7 +55,7 @@ JSON = dict[str, Any]
 T = TypeVar("T")
 
 RUN_ID = re.compile(r"[A-Za-z0-9_-]{4,64}")
-SERVER_LABELS = ("Name", "Revision", "Bundle", "Run", "Entry", "Answer", "Meta", "AuditQuery")
+SERVER_LABELS = ("Name", "Revision", "Bundle", "Run", "Entry", "Answer", "Meta")
 SEARCH_WEIGHTS = {"name": 10.0, "description": 3.0, "use_when": 2.0, "steps": 1.0}
 NAME_BOOST = 100.0                       # a query that is exactly a published name wins outright
 LOOP_KINDS = ("For", "Loop")
@@ -142,7 +141,6 @@ SCHEMA = [
     "CREATE CONSTRAINT aip_bundle IF NOT EXISTS FOR (b:Bundle) REQUIRE b.bundle_id IS UNIQUE",
     "CREATE CONSTRAINT aip_revision IF NOT EXISTS FOR (r:Revision) REQUIRE r.id IS UNIQUE",
     "CREATE CONSTRAINT aip_run IF NOT EXISTS FOR (r:Run) REQUIRE r.run_id IS UNIQUE",
-    "CREATE CONSTRAINT aip_audit_query IF NOT EXISTS FOR (q:AuditQuery) REQUIRE q.name IS UNIQUE",
     "CREATE INDEX aip_entry IF NOT EXISTS FOR (e:Entry) ON (e.run_id, e.seq)",
     *[f"CREATE INDEX aip_{label.lower()}_id IF NOT EXISTS FOR (n:{label}) ON (n.bundle_id, n.id)" for label in BUNDLE_LABELS],
 ]
@@ -288,14 +286,6 @@ MATCH (r:Revision {bundle_id: $bundle})
 RETURN r.name AS name, r.revision AS revision, r.number AS number, r.published_at AS published_at, r.retired AS retired
 ORDER BY name, number
 """
-
-STORED_QUERIES = """
-MATCH (q:AuditQuery)
-RETURN q.name AS name, q.description AS description, q.cypher AS cypher, q.stored_at AS stored_at
-ORDER BY name
-"""
-SAVE_QUERY = "MERGE (q:AuditQuery {name: $name}) SET q.description = $description, q.cypher = $cypher, q.stored_at = $at"
-DELETE_QUERY = "MATCH (q:AuditQuery {name: $name}) DELETE q"
 
 OFFERED = "MATCH (m:Meta {key: 'builtins'}) RETURN m.offered AS offered"
 SET_OFFERED = "MERGE (m:Meta {key: 'builtins'}) SET m.offered = $offered"
@@ -739,25 +729,6 @@ class Store:
         is never committed, so a query cannot change the store. A row may hold whatever the
         Cypher returns: a node or a relationship comes back as a map (`plain`)."""
         return self.graph.reading(lambda tx: [plain(row) for row in tx.run(cypher, **params)])
-
-    def parses(self, cypher: str, /, **params: Any) -> None:
-        """Have the engine plan a statement without running it (`EXPLAIN`); whatever it raises
-        for one it cannot parse is the caller's to report."""
-        self.graph.reading(lambda tx: tx.run("EXPLAIN " + cypher, **params))
-
-    def stored_queries(self) -> list[JSON]:
-        """The queries someone stored: `{"name", "description", "cypher", "stored_at"}`, by name."""
-        return self.graph.read(STORED_QUERIES)
-
-    def save_query(self, name: str, description: str, cypher: str) -> None:
-        self.graph.write(lambda tx: tx.run(SAVE_QUERY, name=name, description=description, cypher=cypher, at=utc_now()))
-
-    def delete_query(self, name: str) -> bool:
-        """Remove a stored query; False when there is none of that name."""
-        if not any(q["name"] == name for q in self.stored_queries()):
-            return False
-        self.graph.write(lambda tx: tx.run(DELETE_QUERY, name=name))
-        return True
 
     # ------------------------------------------------------------ everything else
 

@@ -276,8 +276,8 @@ export interface RunRecord {
 
 // ------------------------------------------------------------------ audit
 
-/** One query of `GET /audit`: a built-in, or one stored on the server. `needs` names parameters it cannot run without. */
-export interface AuditQuery { query: string; description: string; builtin: boolean; needs: string[]; path: string }
+/** One query of `GET /audit` (`builtin` is always true: a server answers no others). `needs` names parameters it cannot run without. */
+export interface NamedQuery { query: string; description: string; builtin: boolean; needs: string[]; path: string }
 
 /** A row of `GET /audit/{query}`: flat, with the columns the query defines. */
 export type AuditRow = Record<string, unknown>;

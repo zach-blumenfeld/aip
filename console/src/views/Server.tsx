@@ -43,7 +43,7 @@ export function Server() {
           <input type="password" aria-label="bearer token" value={bearer} autoComplete="off"
                  onChange={(e) => setBearer(e.target.value)} />
           <span className="muted small">
-            What this page sends: needed off localhost, and for pin, retire and stored audit queries (the <code>publish</code> scope).
+            What this page sends: needed off localhost, and for pin and retire (the <code>publish</code> scope).
             Kept for this tab's session only. Runs use the CLI's own token (<code>aip config --token</code>).
           </span>
         </label>

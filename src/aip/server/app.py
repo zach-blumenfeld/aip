@@ -23,12 +23,9 @@ stopped. So the API is the contract `aip.client.server` lists, and nothing else:
   `name`, `status`, `agent`, `session`, `user`, `draft`, `limit`), `GET /runs/{run_id}`.
   The reply also says what the store made of it: `draft` (the bundle has no revision) and the
   `revision` the bundle is published as.
-- **audit**: `GET /audit` lists the named queries of `aip.server.audit` and the ones stored
-  here, `GET /audit/{query}?name=&agent=&session=&user=&draft=&window=&limit=&repeats=&key=`
-  answers one, `PUT /audit/{name}` (`{"description", "cypher"}`) stores a query (422 when it
-  writes or does not parse) and `DELETE /audit/{name}` removes it. A stored query's rows are
-  whatever its Cypher returns; a node or a relationship comes back as a map of its labels or
-  type and its properties.
+- **audit**: `GET /audit` lists the named queries of `aip.server.audit`, and
+  `GET /audit/{query}?name=&agent=&session=&user=&draft=&window=&limit=&repeats=&key=`
+  answers one. The server keeps no query of anyone's own.
 - **export**: `GET /export/runs?name=&since=&agent=&session=&user=&draft=` hands back one
   Relate file holding the runs that match and the procedures they ran (`aip export runs`).
 - **health**: `GET /health`, with no token: `{"aip", "language", "backend", "local"}`, which is
@@ -47,7 +44,7 @@ client, from its own origin. So the server answers CORS for pages served from a 
 
 Errors are `{"error": {"kind", "message", "location"?, ...}}`. Auth is a bearer token. A token
 has scopes (`read`: every GET; `run`: upload a draft and record runs; `publish`: publish, pin,
-retire, store or remove an audit query) and may have a name, which is the `user` of the runs recorded with it. With no tokens
+retire) and may have a name, which is the `user` of the runs recorded with it. With no tokens
 configured the server is open, and a loopback client may call without a token either way.
 """
 
@@ -106,11 +103,6 @@ class ApiError(Exception):
 
 class RevisionBody(BaseModel):
     revision: str | int | None = None
-
-
-class QueryBody(BaseModel):
-    cypher: str
-    description: str = ""
 
 
 def since_of(value: str | None) -> str | None:
@@ -358,7 +350,7 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
 
     @app.get("/audit", dependencies=[require(READ)])
     def list_audit() -> list[JSON]:
-        return [{**row, "path": f"/audit/{row['query']}"} for row in audit.listing(store)]
+        return [{**row, "path": f"/audit/{row['query']}"} for row in audit.listing()]
 
     @app.get("/audit/{query}", dependencies=[require(READ)])
     def audit_query(query: str, name: str | None = Query(None), agent: str | None = Query(None),
@@ -370,24 +362,6 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
                              limit=limit, repeats=repeats, key=key)
         except KeyError:
             raise ApiError(404, "not_found", f"no audit query {query!r}; GET /audit lists them") from None
-        except audit.InvalidQuery:
-            raise
-        except Exception as exc:
-            if query in audit.QUERIES:
-                raise
-            raise ApiError(422, "invalid_request", f"the stored query {query} failed: {exc}") from exc
-
-    @app.put("/audit/{name}", dependencies=[require(PUBLISH)])
-    def store_query(name: str, body: QueryBody) -> JSON:
-        return {**audit.save(store, name, body.cypher, body.description), "path": f"/audit/{name}"}
-
-    @app.delete("/audit/{name}", dependencies=[require(PUBLISH)])
-    def remove_query(name: str) -> JSON:
-        try:
-            audit.delete(store, name)
-        except KeyError:
-            raise ApiError(404, "not_found", f"no stored audit query {name!r}") from None
-        return {"query": name, "deleted": True}
 
     # ------------------------------------------------------------------- export
 

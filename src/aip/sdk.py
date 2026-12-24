@@ -444,8 +444,8 @@ class RunRecord:
 
 
 @dataclass(frozen=True)
-class AuditQuery:
-    """One query `aip audit` lists: a built-in, or one stored on the server (`builtin` False)."""
+class NamedQuery:
+    """One query `aip audit` lists. `builtin` is always true: a server answers no others."""
     query: str
     description: str
     builtin: bool | None
@@ -1095,21 +1095,13 @@ class Client:
     # ------------------------------------------------------------------- audit
 
     def audit(self, query: str | None = None, **params: Any) -> list[Any]:
-        """With no query, the queries the server answers (`AuditQuery`); with one, its rows.
+        """With no query, the queries the server answers (`NamedQuery`); with one, its rows.
         `params` are the query's: `name`, `agent`, `session`, `user`, `draft` (filters on the
         runs), `window` (how many recent runs), `limit`, `repeats`, `key`."""
         server = self._server()
         if query is None:
-            return [_record(AuditQuery, q) for q in server.audit()]
+            return [_record(NamedQuery, q) for q in server.audit()]
         return server.audit(query, **params)
-
-    def save_audit(self, name: str, cypher: str, description: str = "") -> AuditQuery:
-        """Store a query of your own on the server under `name`; `aip audit <name>` runs it."""
-        return _record(AuditQuery, self._server().save_audit(name, cypher, description))
-
-    def delete_audit(self, name: str) -> None:
-        """Remove a stored query."""
-        self._server().delete_audit(name)
 
     def export_runs(self, output: str | Path, name: str | None = None, *, since: str | None = None, agent: str | None = None,
                     session: str | None = None, user: str | None = None, draft: bool | None = None, force: bool = False) -> Exported:
@@ -1210,8 +1202,8 @@ def describe_procedure(procedure: Procedure) -> JSON:
 
 
 __all__ = [
-    "AipError", "AuditQuery", "Client", "Compiled", "CompileError", "Description", "Done", "Entry", "Exported", "Fetched", "Hit",
-    "InvalidBundle", "InvalidInput", "NoAgentModel", "NoServer", "NotFound", "Paused", "Pinned", "Published", "Pulled", "Result", "Retired", "RetiredRevision",
+    "AipError", "Client", "Compiled", "CompileError", "Description", "Done", "Entry", "Exported", "Fetched", "Hit",
+    "InvalidBundle", "InvalidInput", "NamedQuery", "NoAgentModel", "NoServer", "NotFound", "Paused", "Pinned", "Published", "Pulled", "Result", "Retired", "RetiredRevision",
     "RunError", "RunRecord", "RunSummary", "ServerError", "Settings", "SkillExported", "Task", "agent_session", "configure", "new_session", "configure_agent",
     "describe_procedure", "reported_work", "settings",
 ]

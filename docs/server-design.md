@@ -88,9 +88,8 @@ unless forced (`aip run name@rev --force`). Publishing its bundle again brings i
 | `POST /runs` (the run as JSON) | record a run where it stopped: the whole run each time, upserted by `run_id`. The bundle it names must be held (404 `unknown_bundle` otherwise). Replies `{"run_id", "user", "draft", "revision"}`: who the token stands for, and what the store holds the bundle as |
 | `GET /runs?name=&status=&agent=&session=&user=&draft=&limit=` | runs, most recently started first (a run answered later keeps its place): `run_id`, `name`, `revision`, `bundle_id`, `status`, `draft`, `identity`, `started`, `finished`, `created`, `updated`, `entries`, and `result`, what a finished run ended with (null otherwise) |
 | `GET /runs/{run_id}` | one run's record, as it was posted |
-| `GET /audit` | the audit queries: the built-ins of `aip.server.audit`, then the ones stored here, each `query`, `description`, `builtin`, `needs` (parameters it cannot run without) and `path` |
+| `GET /audit` | the audit queries, the built-ins of `aip.server.audit`: each `query`, `description`, `builtin` (always true), `needs` (parameters it cannot run without) and `path` |
 | `GET /audit/{query}?name=&agent=&session=&user=&draft=&window=&limit=&repeats=&key=` | one query's rows (section 4) |
-| `PUT /audit/{name}` `{"description", "cypher"}`, `DELETE /audit/{name}` | store a query of one's own (422 when it writes or does not parse), remove it |
 | `GET /export/runs?name=&since=&agent=&session=&user=&draft=` | one Relate file holding the runs that match and the procedures they ran (`aip export runs`); `X-AIP-Runs`, `X-AIP-Procedures` and `X-AIP-Bundles` count them (a procedure's revisions and drafts are a bundle each); 404 when no run matches |
 | `GET /health` | `{"aip", "language", "backend", "local"}`, with no token: how a client tells an aip server from whatever else answers on a port. A local server (section 6) adds its `pid` |
 
@@ -109,7 +108,7 @@ content's, and the client verifies what it receives the same way.
 `invalid_request` or a bundle error's kind, 500 `internal`.
 
 **Auth** is a bearer token. A token has scopes, `read` (every GET), `run` (upload a draft, record
-a run) and `publish` (publish, pin, retire, store or remove an audit query), and may have a name. `--token` grants all three and
+a run) and `publish` (publish, pin, retire), and may have a name. `--token` grants all three and
 `--read-token` only `read`; the config file's `[tokens]` table gives one token per person
 (`zach = "..."`), with every scope, and that name is the `user` of the runs recorded with it.
 With no token configured the server is open, and a loopback client needs none either way
@@ -147,7 +146,6 @@ server writes its own nodes, told from a bundle's by label:
 | `Entry` | one per history entry: `run_id`, `bundle_id`, `seq`, `step`, `kind`, `pass`, `loop` (the innermost), `loops` (each enclosing loop and pass, `revise 0`), `at`, `seconds`; a `Decide`: `model`, `endpoint`, `model_seconds`, `history_sent`, `batched`, `batch_size`; a `Task_Agent`: `agent`, `session`, `waited_seconds`, and when what answering took is known, `work` (`reported` when the agent said so with `aip resume --work`, as `aip agent` does; `observed` only in a record an earlier 0.9 wrote), `model`, `tool_calls` (how many), `tokens` (the total), and `work_seconds`; a `Route`: `read`, `value`, `to`, `check_fired`, `check_reason`, `check_confidence`, `check_below`; an `Execute`: `script`; a loop's exit: `exit` (`until`, `items`, `times`, `cap`), `exit_where`, `iterations`; the first entry of a `Loop` pass: `until_holds`, `until_where`; `sha` and `json` (the entry as posted) |
 | `Answer` | one per answer object an entry produced: `run_id`, `bundle_id`, `seq`, `step`, `name`, `value`, `source` (`measured`, `scripted`, `agent`, `aggregated`), `confidence`, `score`, `probabilities` (JSON); an aggregation's: `answers` (how many it judged), `held`, `barred` |
 | `Meta` | `key: 'builtins'`, `offered` (the ids of the built-in bundles this store has been offered) |
-| `AuditQuery` | a stored audit query: `name`, `description`, `cypher`, `stored_at` |
 
 | Edge | From → to | Meaning |
 |---|---|---|
@@ -263,17 +261,14 @@ resolves to (`name` narrows them; the run filters do not apply). Two 0.8 queries
 the agent fallback: `manual-decisions` (no answer is given by hand) and `unmeasured-routes` (a
 route an agent steers is a design, not a flag; `agent-routes` lists them).
 
-**Stored queries.** `PUT /audit/{name}` keeps a query of your own in the store (`aip audit --save
-NAME --cypher '...'`), listed after the built-ins with `builtin: false` and run by name like
-them, with the same parameters bound (`$name`, `$agent`, `$session`, `$user`, `$draft`,
-`$window`, `$limit`, `$repeats`, `$key`, and `$bundles`, the ids of the resolved revisions). The
-name is kebab-case and not a built-in's. Every audit query runs in a transaction that is never
-committed (Neo4j's read transaction, a rolled-back one on Relate), and Cypher with a writing
-clause, or that the database cannot parse (it is planned with `EXPLAIN`, not run), is refused
-when it is stored (422). A stored query's rows are whatever it returns: a node comes back as
-`{"labels", "properties"}`, a relationship as `{"type", "properties"}`, a path as its `nodes`
-and `relationships`, so `RETURN r` answers like any other query. One that fails when it is run
-answers 422 with the database's message.
+**A question of your own.** Every audit query runs in a transaction that is never committed
+(Neo4j's read transaction, a rolled-back one on Relate), and the built-ins are the only ones: the
+server keeps no query of anyone's. Up to 0.9 it did (`PUT /audit/{name}`), and such a query could
+read the whole database, whoever ran it and whichever procedure they were meant to see, so it was
+removed in 0.10 ([`upgrading.md`](upgrading.md)). Someone with a question the built-ins do not
+answer runs `aip export runs` and queries the file, or queries the database itself with its
+operator's leave ([`deploying.md`](deploying.md) has how Neo4j Browser or a driver reaches the
+store). A node of the old label a store still holds is left alone and never read.
 
 **Export.** `GET /export/runs` writes the runs that match, the graph of every bundle among them
 and those bundles' revisions into a new Relate file with the statements the store itself uses,

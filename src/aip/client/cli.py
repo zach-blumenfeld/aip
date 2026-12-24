@@ -575,8 +575,7 @@ def _run_filters(parser: argparse.ArgumentParser) -> None:
 
 def audit_command(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="aip audit", description="The server's audit queries over the record of runs and the "
-                                     "catalog. With no query, list them; with one, print its rows as JSON. --save keeps a "
-                                     "query of your own on the server, --delete removes it.")
+                                     "catalog. With no query, list them; with one, print its rows as JSON.")
     parser.add_argument("query", nargs="?", default=None)
     parser.add_argument("--name", default=None, help="only this procedure")
     _run_filters(parser)
@@ -584,26 +583,11 @@ def audit_command(argv: list[str]) -> int:
     parser.add_argument("--limit", type=int, default=None, help="how many rows to print (default 50)")
     parser.add_argument("--repeats", type=int, default=None, help="repeated-cycles: more passes than this (default 1)")
     parser.add_argument("--key", default=None, help="lineage: the key to trace")
-    parser.add_argument("--save", default=None, metavar="NAME", help="store --cypher on the server as the query NAME")
-    parser.add_argument("--cypher", default=None, metavar="CYPHER", help="with --save: the query, inline or @path for a file")
-    parser.add_argument("--description", default="", help="with --save: one line on what the query answers")
-    parser.add_argument("--delete", default=None, metavar="NAME", help="remove a stored query")
     parser.add_argument("--json", action="store_true", help="with no query: the list of queries as JSON (a query's rows always are)")
     args = parser.parse_args(argv)
-    if args.save and not args.cypher:
-        parser.error("--save needs --cypher")
 
     def go() -> int:
         client = _client()
-        if args.save:
-            cypher = Path(args.cypher[1:]).read_text(encoding="utf-8") if args.cypher.startswith("@") else args.cypher
-            saved = client.save_audit(args.save, cypher, args.description)
-            print(f"stored {saved.query}; run it with: aip audit {saved.query}")
-            return 0
-        if args.delete:
-            client.delete_audit(args.delete)
-            print(f"removed {args.delete}")
-            return 0
         rows = client.audit(args.query, name=args.name, agent=args.agent, session=args.session, user=args.user, draft=args.draft,
                             window=args.window, limit=args.limit, repeats=args.repeats, key=args.key)
         if args.query is not None:
@@ -615,7 +599,7 @@ def audit_command(argv: list[str]) -> int:
         else:
             width = max((len(q.query) for q in rows), default=0)
             for q in rows:
-                print(f"{q.query.ljust(width)}  {q.description}" + ("" if q.builtin else "  (stored)"))
+                print(f"{q.query.ljust(width)}  {q.description}")
         return 0
     return _serving(go)
 

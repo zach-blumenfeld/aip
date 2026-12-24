@@ -290,8 +290,9 @@ Over the server's record:
 
 - `aip audit` lists the audit queries and `aip audit <query>` runs one (which routes fired their
   confidence check, which scripts fail, which branches no run took, and more;
-  [`docs/server-design.md`](server-design.md), Audit). `--save NAME --cypher ...` keeps a query
-  of your own on the server.
+  [`docs/server-design.md`](server-design.md), Audit). The server answers these and keeps no
+  query of your own: for a question they do not answer, export the runs and query the file, or
+  query the database with its operator's leave.
 - `aip export runs [name] -o FILE` writes the matching runs and the procedures they ran as one
   file that opens with no server ([`docs/language/queries.md`](language/queries.md) has queries
   over it).

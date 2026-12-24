@@ -545,11 +545,8 @@ finished loop; only the loop's own exit row waits for the loop to end.
 <query>` prints one query's rows as a JSON list (`docs/server-design.md`, Audit, has each
 query's rows). The flags are the queries' parameters: `--name`, `--agent`, `--session`, `--user`,
 `--draft` or `--published` (which runs), `--window N` (how many recent runs), `--limit N`,
-`--repeats N` (`repeated-cycles`), `--key K` (`lineage`). `aip audit --save NAME --cypher
-'MATCH ...'` (or `@file`) keeps a query of your own on the server, listed with `(stored)` and
-run by its name; `--delete NAME` removes it. A query is refused when it is stored if it writes
-or does not parse, and its rows are whatever it returns: a node comes back as `{"labels",
-"properties"}`, a relationship as `{"type", "properties"}`. With `--name x`, when nothing
+`--repeats N` (`repeated-cycles`), `--key K` (`lineage`). These are the only queries a server
+answers; for a question of your own, query the file `aip export runs` writes. With `--name x`, when nothing
 matches because there is no run of `x` and no procedure of that name, the rows are `[]` and
 stderr says `no runs of `x`; names are `aip list`'s`.
 

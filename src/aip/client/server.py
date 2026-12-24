@@ -17,7 +17,6 @@ here and nowhere else:
     POST /catalog/{name}/pin  {"revision"}   make a name resolve to a revision (null clears)
     POST /catalog/{name}/retire {"revision"}  stop a revision resolving
     GET  /audit, GET /audit/{query}?…     the audit queries and their rows
-    PUT  /audit/{name} {"description", "cypher"}, DELETE /audit/{name}   store a query of one's own, remove it
     GET  /export/runs?name=&since=&…      the runs that match and the procedures they ran, as one Relate file
     GET  /health                          what the server is; how the local server is told from anything else on its port
 
@@ -160,12 +159,6 @@ class Server:
     def audit(self, query: str | None = None, **params: Any) -> Any:
         """With no query, the queries the server answers; with one, its rows."""
         return self.get("/audit" if query is None else f"/audit/{query}", **params)
-
-    def save_audit(self, name: str, cypher: str, description: str = "") -> JSON:
-        return self.request("PUT", f"/audit/{name}", json={"cypher": cypher, "description": description}).json()
-
-    def delete_audit(self, name: str) -> JSON:
-        return self.request("DELETE", f"/audit/{name}").json()
 
     def export_runs(self, **filters: Any) -> tuple[bytes, int, int, int]:
         """The runs that match (`name`, `since`, `agent`, `session`, `user`, `draft`) and the

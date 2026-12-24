@@ -269,60 +269,30 @@ def test_the_audit_of_what_is_published(scene):
     assert {r["name"] for r in lineage} == {"dynamic_policy"} and audit.run(store, "lineage", key="no_such_key") == []
 
 
-def test_a_stored_query_is_listed_run_and_removed(scene, served):
+def test_the_server_keeps_no_query_of_ones_own(scene, served):
+    """Stored audit queries are gone (aip#55): `PUT` and `DELETE /audit/{name}` are not routes, a
+    name that is not a built-in is not a query, and an `AuditQuery` node an earlier server left
+    in the store is neither listed nor run."""
     from aip.client.server import Server, ServerError
 
     store, ids = scene
-    api, reader = Server("http://testserver", token="secret", session=served), Server("http://testserver", token="reader", session=served)
-    cypher = """
-        MATCH (r:Run)-[:HAS_ENTRY]->(e:Entry)
-        WHERE ($name IS NULL OR r.name = $name) AND e.seconds IS NOT NULL
-        RETURN r.name AS name, e.step AS step, count(e) AS ran ORDER BY ran DESC, name, step LIMIT $limit"""
-    assert api.save_audit("busiest-steps", cypher, "Steps by how often they ran.") == {
-        "query": "busiest-steps", "description": "Steps by how often they ran.", "builtin": False, "path": "/audit/busiest-steps"}
-    listed = reader.audit()
-    assert listed[-1] == {"query": "busiest-steps", "description": "Steps by how often they ran.", "builtin": False, "needs": [],
-                          "path": "/audit/busiest-steps"}
-    assert all(q["builtin"] for q in listed[:-1]) and len(listed) == len(audit.QUERIES) + 1
-    rows = reader.audit("busiest-steps", name="fixed_policy", limit=2)
-    assert rows == [{"name": "fixed_policy", "step": "check", "ran": 5}, {"name": "fixed_policy", "step": "summarize_check", "ran": 5}]
+    api = Server("http://testserver", token="secret", session=served)
+    body = {"cypher": "MATCH (r:Run) RETURN r.agent AS agent", "description": "Who runs."}
+    assert served.request("PUT", "/audit/x", json=body, headers={"Authorization": "Bearer secret"}).status_code == 405
+    assert served.request("DELETE", "/audit/x", headers={"Authorization": "Bearer secret"}).status_code == 405
+    for route in served.app.routes:
+        if getattr(route, "path", "").startswith("/audit"):
+            assert route.methods <= {"GET", "HEAD"}, route.path
 
-    for name, body, why in (("confidence-fired", cypher, "built-in"), ("Busiest", cypher, "kebab-case"),
-                            ("wipe", "MATCH (r:Run) DETACH DELETE r", "only reads"), ("blank", "  ", "its Cypher")):
-        with pytest.raises(ServerError) as refused:
-            api.save_audit(name, body)
-        assert (refused.value.status, refused.value.kind) == (422, "invalid_request") and why in refused.value.message, name
-    with pytest.raises(ServerError) as forbidden:
-        reader.save_audit("mine", cypher)
-    assert forbidden.value.status == 403
-    with pytest.raises(ServerError) as broken:                # S3: Cypher that does not parse is refused when it is stored
-        api.save_audit("broken", "MATCH (r:Run RETURN r")
-    assert (broken.value.status, broken.value.kind) == (422, "invalid_request") and "does not parse" in broken.value.message
-    assert "broken" not in [row["query"] for row in api.audit()]
-    api.save_audit("fails-when-run", "MATCH (r:Run) RETURN r.entries / 0 AS x")     # it parses; what fails is running it
-    try:
-        assert isinstance(reader.audit("fails-when-run"), list)
-    except ServerError as failed:
-        assert (failed.status, failed.kind) == (422, "invalid_request") and "stored query fails-when-run" in failed.message
-        assert "Error:" not in failed.message, "the engine's exception class is not part of the message"
-    api.delete_audit("fails-when-run")
-
-    # S3: a query that returns a node or a relationship is rows like any other, never a 500
-    api.save_audit("whole-nodes", "MATCH (r:Run)-[of:OF]->(b:Bundle) RETURN r, of, [b] AS held ORDER BY r.run_id LIMIT 1")
-    [row] = reader.audit("whole-nodes")
-    assert row["r"]["labels"] == ["Run"] and row["r"]["properties"]["run_id"] in ids.values()
-    assert row["of"] == {"type": "OF", "properties": {}}
-    assert row["held"][0]["labels"] == ["Bundle"] and row["held"][0]["properties"]["bundle_id"] == row["r"]["properties"]["bundle_id"]
-    api.delete_audit("whole-nodes")
-
-    assert api.delete_audit("busiest-steps") == {"query": "busiest-steps", "deleted": True}
-    with pytest.raises(ServerError) as gone:
-        api.delete_audit("busiest-steps")
-    assert gone.value.status == 404
-    with pytest.raises(ServerError) as builtin:
-        api.delete_audit("confidence-fired")
-    assert builtin.value.status == 422
-    assert len(store.rows("MATCH (r:Run) RETURN r.run_id AS id")) == len(ids), "nothing a query did was kept"
+    store.graph.write(lambda tx: tx.run("CREATE (:AuditQuery {name: 'left-behind', description: 'From 0.9.', "
+                                        "cypher: 'MATCH (r:Run) RETURN r.agent AS agent'})"))
+    listed = api.audit()
+    assert [q["query"] for q in listed] == list(audit.QUERIES) and all(q["builtin"] for q in listed)
+    with pytest.raises(ServerError) as unknown:
+        api.audit("left-behind")
+    assert (unknown.value.status, unknown.value.kind) == (404, "not_found")
+    assert len(store.rows("MATCH (q:AuditQuery) RETURN q.name AS name")) == 1, "the node is left alone"
+    store.graph.write(lambda tx: tx.run("MATCH (q:AuditQuery) DELETE q"))                   # the scene is shared
 
 
 def test_an_export_is_a_store_of_its_own(scene, served, tmp_path):

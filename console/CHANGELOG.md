@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Removed
+- **The form to keep a query of your own is gone from the Audit page**, with the server's stored audit queries (aip 0.10.0, aip#55). The page lists the built-in queries; for a question of your own, `aip export runs` writes the runs and the procedures they ran as one file to query.
+
 ## [0.9.0] — 2026-11-18
 
 Targets aip 0.9.0 and needs it (`MINIMUM_AIP`): procedures are written in the language (`procedure.aip`) and compiled to bundles, the server keeps

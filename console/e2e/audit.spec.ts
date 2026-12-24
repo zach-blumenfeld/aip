@@ -57,26 +57,9 @@ test("the filters are the queries' parameters: an agent nobody is leaves the run
   await expect(page.locator(query("confidence-fired")).getByTestId("run-ids")).toContainText(ids.fired);
 });
 
-test("a query of one's own is stored, listed, run and removed", async ({ page }) => {
+test("the page keeps no query of one's own: there is no form to add one", async ({ page }) => {
   await page.goto("./#/audit");
-  const form = page.getByTestId("add-query");
-  await form.getByTestId("query-name").fill("runs-by-agent");
-  await form.getByTestId("query-description").fill("How many runs each agent made.");
-  await form.getByTestId("query-cypher").fill("MATCH (r:Run) RETURN r.agent AS agent, count(r) AS runs ORDER BY runs DESC, agent LIMIT $limit");
-  await form.getByTestId("store-query").click();
-
-  const stored = page.locator(query("runs-by-agent"));
-  await expect(stored).toHaveAttribute("data-builtin", "false");
-  await expect(stored.getByTestId("stored-tag")).toBeVisible();
-  await expect(stored.getByTestId("audit-row").filter({ hasText: "auditor" })).toBeVisible({ timeout: 30_000 });
-
-  // A statement that writes is refused when it is stored.
-  await form.getByTestId("query-name").fill("sneaky");
-  await form.getByTestId("query-cypher").fill("MATCH (r:Run) DETACH DELETE r");
-  await form.getByTestId("store-query").click();
-  await expect(form).toHaveAttribute("data-state", "error");
-  await expect(form.getByRole("alert")).toContainText("invalid_request");
-
-  await stored.getByTestId("remove-query").click();
-  await expect(stored).toHaveCount(0);
+  await expect(page.locator(query("confidence-fired"))).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("add-query")).toHaveCount(0);
+  await expect(page.getByTestId("remove-query")).toHaveCount(0);
 });

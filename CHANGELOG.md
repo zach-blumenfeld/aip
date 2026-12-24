@@ -13,6 +13,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Removed
+- **Audit queries stored on the server** (breaking; [#45](https://github.com/zach-blumenfeld/aip/issues/45), [#55](https://github.com/zach-blumenfeld/aip/issues/55)). `aip audit --save` and `--delete`, `PUT` and `DELETE /audit/{name}`, and the SDK's `Client.save_audit` and `Client.delete_audit` are gone, on every server. A stored query could read the whole database and could not be limited to one procedure. `aip audit` still lists and runs the thirteen built-in queries. If you saved a query, copy its Cypher out with 0.9 before upgrading the server (`docs/upgrading.md` has the query that prints it); to ask it again, run `aip export runs` and query the file, or query the database with its operator's leave. Queries already in a store are left there and never read.
+
+### Changed
+- **The SDK's `AuditQuery` is `NamedQuery`**: the type of an entry of `Client.audit()`, with the same fields.
+
 ## [0.9.2] — 2026-12-17
 
 One fix. Procedures and bundles made with 0.9.0 or 0.9.1 work as they are.

@@ -206,7 +206,7 @@ And three permissions, which the server calls scopes:
 |---|---|---|
 | `read` | see the catalog, a procedure, the runs and the audit queries | `aip list`, `search`, `info`, `get`, `pull`, `runs`, `audit`; every page of the console |
 | `run` | record a run, and upload the draft a run of a folder is recorded against | `aip run`, `aip resume`, `aip agent` (the run itself is local; this is the recording) |
-| `publish` | publish, pin and retire a revision; store or remove an audit query | `aip publish`, `pin`, `retire`, `upgrade`, `aip audit --save` and `--delete` |
+| `publish` | publish, pin and retire a revision | `aip publish`, `pin`, `retire`, `upgrade` |
 
 Three rules go with them:
 

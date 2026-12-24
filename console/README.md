@@ -63,8 +63,7 @@ Routes are hash-based.
 - `#/runs` **history**, filtered by procedure, status, agent, session, user, and draft or published
   (the address carries the filters); `#/runs/<id>` is **one run**: its path over the step graph,
   beside its record.
-- `#/audit` the server's **audit queries** as lists, with their parameters as filters and a form to
-  keep a query of your own.
+- `#/audit` the server's **audit queries** as lists, with their parameters as filters.
 - `#/server` the console's server, and a bearer token for this tab.
 
 ### The step graph

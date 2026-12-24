@@ -1,5 +1,37 @@
 # Upgrading
 
+## 0.9 to 0.10
+
+Procedures, bundles and stores from 0.9 work as they are. One thing is gone:
+
+**Audit queries stored on the server.** `aip audit --save NAME --cypher '...'` and `--delete`,
+`PUT` and `DELETE /audit/{name}`, and the SDK's `Client.save_audit` and `Client.delete_audit` are
+removed, with the console's form for them. A stored query could read the whole database and could
+not be limited to one procedure, which access control needs
+([#55](https://github.com/zach-blumenfeld/aip/issues/55)). `aip audit` lists and runs the
+thirteen built-in queries as before.
+
+If you saved a query, **copy its Cypher out before upgrading the server**: a 0.10 server does not
+list or run it, and no `aip` command prints it. From a machine still on 0.9, against the 0.9
+server, the text you gave `--cypher` is on the query's node:
+
+```bash
+# Neo4j backend: in Neo4j Browser or cypher-shell
+MATCH (q:AuditQuery) RETURN q.name, q.description, q.cypher
+
+# Relate backend: stop the server, then (the file is `path` in server.toml)
+relate query --database ~/.local/share/aip/server/store.rl "MATCH (q:AuditQuery) RETURN q.name, q.description, q.cypher"
+```
+
+Upgrading does not delete those nodes, so the same query still finds them afterwards; the server
+only stops reading them. To ask the question again, run `aip export runs -o runs.rl` and run the
+Cypher over that file (`relate query --database runs.rl '...'`;
+[`language/queries.md`](language/queries.md)), giving the parameters the server used to bind
+(`$name`, `$window`, `$limit` and the rest) yourself, or run it on the database with its
+operator's leave.
+
+In the SDK, the type of an entry of `Client.audit()` is now `NamedQuery`; its fields are the same.
+
 ## 0.8 to 0.9
 
 0.9 (2026-11) is a new way of writing a procedure, not a new version of the old one. **A 0.8

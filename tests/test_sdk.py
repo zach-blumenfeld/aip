@@ -536,18 +536,13 @@ def test_runs_are_recorded_by_name_and_as_drafts(served, fake, tmp_path):
     assert [q.query for q in queries] == [
         "confidence-fired", "failing-aggregations", "model-answers", "agent-work", "failing-scripts", "untaken-branches", "repeated-cycles",
         "agent-routes", "missing-fields", "empty-results", "unused-data", "cycles", "lineage"]
-    assert all(isinstance(q, sdk.AuditQuery) and q.builtin and q.description for q in queries)
+    assert all(isinstance(q, sdk.NamedQuery) and q.builtin and q.description for q in queries)
     asked = served.audit("model-answers", name="billing_support", agent="tests")
     assert [(r["step"], r["question"], r["model"], r["answers"]) for r in asked] == [("triage", "tone", "jev-1", 2), ("triage", "billing", "jev-1", 2)]
     assert served.audit("model-answers", name="billing_support", agent="someone-else") == []
     assert served.audit("model-answers", name="billing_support", draft=True) == [], "both are runs of the published revision"
     assert [r["derived_from"] for r in served.audit("lineage", key="ticket_id")] == ["message", "triage_decision"], "what escalate read"
-    mine = served.save_audit("runs-by-agent", "MATCH (r:Run) RETURN r.agent AS agent, count(r) AS runs ORDER BY agent", "Who runs.")
-    assert (mine.query, mine.builtin) == ("runs-by-agent", False) and served.audit()[-1].query == "runs-by-agent"
-    assert served.audit("runs-by-agent") == [{"agent": "tests", "runs": 3}]
-    served.delete_audit("runs-by-agent")
-    assert len(served.audit()) == len(queries)
-
+    assert not hasattr(served, "save_audit") and not hasattr(served, "delete_audit"), "a server keeps no query of one's own"
 
 def test_a_server_that_is_down_does_not_stop_the_run(tmp_path):
     client = aip.Client(Server("http://nowhere:1", session=DownSession()), decision_client=FakeTypeSafe(0.9), agent="tests")
@@ -608,9 +603,6 @@ def test_every_cli_command_calls_the_sdk(served, fake, tmp_path, monkeypatch):
         ("runs", "runs", []),
         ("runs", "run_record", [first.run_id]),
         ("audit", "audit", ["confidence-fired", "--published"]),
-        ("audit", "save_audit", ["--save", "by-agent", "--cypher", "MATCH (r:Run) RETURN r.agent AS agent, count(r) AS runs"]),
-        ("audit", "audit", ["by-agent"]),
-        ("audit", "delete_audit", ["--delete", "by-agent"]),
         ("export", "export_runs", ["runs", "billing_support_agent", "--since", "2026-01-01", "-o", str(tmp_path / "audit.rl")]),
         ("export", "export_skill", ["billing_support@1", "--skill", str(tmp_path / "billing-support")]),
         ("retire", "retire", ["billing_support@1"]),

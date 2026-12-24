@@ -1,6 +1,6 @@
 import { consoleConfig, wakeServer } from "./console";
 import type {
-  ApiErrorBody, AuditQuery, AuditRow, BundleFile, BundleGraph, BundleRow, CatalogEntry, Description, RunRecord, RunSummary, SearchHit,
+  ApiErrorBody, AuditRow, BundleFile, BundleGraph, BundleRow, CatalogEntry, Description, NamedQuery, RunRecord, RunSummary, SearchHit,
 } from "./types";
 
 const TOKEN_KEY = "aip.token";
@@ -119,12 +119,8 @@ export const api = {
   retire: (name: string, revision: string) =>
     request<{ name: string; revision: string; retired: boolean }>(`/catalog/${enc(name)}/retire`, { method: "POST", body: JSON.stringify({ revision }) }),
 
-  audit: () => request<AuditQuery[]>("/audit"),
+  audit: () => request<NamedQuery[]>("/audit"),
   auditQuery: (name: string, filter: AuditFilter = {}) => request<AuditRow[]>(`/audit/${enc(name)}${query({ ...filter })}`),
-  /** Keep a query of your own on the server (replacing one of that name). Needs the publish scope. */
-  storeAuditQuery: (name: string, body: { description: string; cypher: string }) =>
-    request<AuditQuery>(`/audit/${enc(name)}`, { method: "PUT", body: JSON.stringify(body) }),
-  removeAuditQuery: (name: string) => request<{ query: string; deleted: boolean }>(`/audit/${enc(name)}`, { method: "DELETE" }),
 };
 
 /** The text of `procedure.aip`, off the graph's `Procedure` node. */
