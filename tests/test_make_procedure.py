@@ -17,7 +17,7 @@ import aip
 from aip.client.server import Server
 from aip.compiler import compile_folder, example_dir, read_bundle, relate
 from aip.server.builtins import builtin_files
-from served import Served
+from served import serve
 
 pytestmark = pytest.mark.skipif(not relate.available(), reason=relate.INSTALL_HINT)
 
@@ -50,9 +50,9 @@ def test_each_shipped_bundle_is_its_example_folder():
             f"src/aip/server/bundles/{shipped.name} is not what examples/language/{shipped.stem} compiles to; run: {REBUILD.format(shipped.stem)}"
 
 
-def test_a_fresh_store_has_it_and_upgrade_offers_it_to_one_that_does_not():
-    fresh = Served(builtins=True)
-    client = aip.Client(Server("http://testserver", session=fresh), agent="tests")
+def test_a_fresh_store_has_it_and_upgrade_offers_it_to_one_that_does_not(server_state):
+    fresh = serve(server_state, builtins=True)
+    client = aip.Client(Server("http://testserver", token=fresh.token, session=fresh), agent="tests")
     assert [(e.name, e.resolves) for e in client.list()] == [(name, "1") for name in SHIPPED]
     entry = client.list()[3]
     assert entry.description.startswith("Build an AIP procedure from a description")
@@ -61,8 +61,8 @@ def test_a_fresh_store_has_it_and_upgrade_offers_it_to_one_that_does_not():
     assert client.search("write a new procedure from a description")[0].name == "make_procedure"
     fresh.close()
 
-    older = Served()                                          # a server whose package ships nothing
-    client = aip.Client(Server("http://testserver", session=older), agent="tests")
+    older = serve(server_state)                               # a server whose package ships nothing
+    client = aip.Client(Server("http://testserver", token=older.token, session=older), agent="tests")
     assert client.list() == []
     published = client.upgrade()
     assert [(p.name, p.revision, p.existed) for p in published] == [(name, "1", False) for name in SHIPPED]
@@ -138,9 +138,9 @@ def test_a_path_with_no_procedure_is_a_diagnostic_and_a_sixth_failed_pass_ends_t
     assert (failed.value.kind, failed.value.error["loop"], failed.value.error["count"], failed.value.resumable) == ("loop_cap", "revise", 6, False)
 
 
-def test_it_runs_by_name_from_a_server_that_just_started(tmp_path):
-    server = Served(builtins=True)
-    client = aip.Client(Server("http://testserver", session=server), agent="tests")
+def test_it_runs_by_name_from_a_server_that_just_started(tmp_path, server_state):
+    server = serve(server_state, builtins=True)
+    client = aip.Client(Server("http://testserver", token=server.token, session=server), agent="tests")
     paused = client.run("make_procedure", INPUTS, workdir=tmp_path)
     assert isinstance(paused, aip.Paused) and (paused.step, paused.recorded) == ("write", True)
     done = client.resume(paused, {"path": str(write(tmp_path / "echo", WORKING))})

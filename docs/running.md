@@ -255,7 +255,10 @@ history (one entry per step run, every loop pass included), the pending pause or
 its working directory. That is what lets `aip resume` work from anywhere. Do not edit it.
 
 When a server is configured, the run is also posted there at every stop, and the printed object
-carries `"recorded": true` (or `false`, with the reason on stderr; the next stop tries again). A
+carries `"recorded": true` (or `false`, with the reason on stderr; the next stop tries again). The
+reason is the server's own sentence when it refuses to record the run, as a server with an
+identity provider does for a caller whose roles do not cover the procedure: the run happens on
+your machine, so it goes on and finishes either way. A
 run of a folder or a file is recorded as a run of a *draft* bundle, unless the server holds that
 very bundle as a published revision. With no server the run works the same and is not recorded.
 

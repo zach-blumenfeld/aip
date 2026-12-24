@@ -85,7 +85,7 @@ unless forced (`aip run name@rev --force`). Publishing its bundle again brings i
 | `GET /bundles?drafts=` | every bundle held, newest first, each with `draft` and its `revision` if it has one; `drafts=true` for the drafts alone |
 | `GET /bundles/{bundle_id}` | describe a bundle by id, or with `Accept: application/octet-stream` hand it back |
 | `GET /catalog/{ref}/graph`, `GET /bundles/{bundle_id}/graph` | the bundle's own graph as JSON: `name`, `revision`, `draft`, `bundle_id` and `graph`, the `nodes` and `edges` of `docs/language/bundle.md` in the shape `aip compile --json` prints, here with the source (`Procedure.source`) and each file's contents (`File.text`, or `base64`). What a page draws a procedure from and shows as its source, without opening an `.rl` |
-| `POST /runs` (the run as JSON) | record a run where it stopped: the whole run each time, upserted by `run_id`. The bundle it names must be held (404 `unknown_bundle` otherwise). Replies `{"run_id", "user", "draft", "revision"}`: who the token stands for, and what the store holds the bundle as; on a server with an identity provider, `user_id` too |
+| `POST /runs` (the run as JSON) | record a run where it stopped: the whole run each time, upserted by `run_id`. The bundle it names must be held (404 `unknown_bundle` otherwise). Replies `{"run_id", "user", "draft", "revision"}`: who the token stands for, and what the store holds the bundle as; on a server with an identity provider, `user_id` too, and the run's `name` is written as the name of the bundle's procedure whatever the client sent |
 | `GET /runs?name=&status=&agent=&session=&user=&draft=&limit=` | runs, most recently started first (a run answered later keeps its place): `run_id`, `name`, `revision`, `bundle_id`, `status`, `draft`, `identity`, `started`, `finished`, `created`, `updated`, `entries`, and `result`, what a finished run ended with (null otherwise). `user` matches a run's `user` or its `user_id`, here and in the two calls below that take it |
 | `GET /runs/{run_id}` | one run's record, as it was posted |
 | `GET /audit` | the audit queries, the built-ins of `aip.server.audit`: each `query`, `description`, `builtin` (always true), `needs` (parameters it cannot run without) and `path` |
@@ -128,6 +128,49 @@ the message. The roles are read from the pass's `roles` (`roles_claim` names ano
 dotted path) and `[access.roles]` maps a provider's names onto AIP's. A server uses tokens or an
 identity provider, never both: a config with `issuer` and any token is refused at start.
 `aip.server.access` is all of it, and the only module that uses the JWT library.
+
+**On such a server the roles in the pass decide every call**, by the name of the procedure the
+call touches. There are three, they add up, and nothing takes a permission away:
+
+| Role in the pass | What it allows |
+|---|---|
+| `aip:publish` | publish, pin and retire any procedure, and see every procedure. Not runs |
+| `aip:run:<name or pattern>` | find and fetch the procedures it covers, upload drafts of them, record runs of them, and read one's own runs |
+| `aip:audit:<name or pattern>` | read the procedures it covers and every run of them. It cannot record a run |
+
+A pattern's `*` matches any run of characters: `aip:run:lending_*` covers every procedure whose
+name starts with `lending_`, and `aip:run:*` covers all. A caller with no AIP role can do
+nothing, with one exception: everyone signed in may find, fetch and run the four built-in
+procedures (`make_procedure`, `build_procedure`, `edit_procedure`, `assist`), because `aip agent`
+cannot work without `assist`. The scopes of a token are not looked at here.
+
+| Call | What it needs |
+|---|---|
+| `GET /health` | nothing |
+| `GET /catalog`, `GET /catalog/search`, `GET /bundles` | a pass. The list holds what the caller may run or audit, all of it for `aip:publish`, and always the built-ins |
+| `GET /catalog/{ref}`, its `.rl`, `GET /catalog/{ref}/graph` | run or audit on the name, or `aip:publish`, or a built-in |
+| `GET /bundles/{bundle_id}`, its `.rl`, its graph | the same, on the name of that bundle's procedure |
+| `POST /catalog`, `POST /catalog/{name}/pin`, `/retire` | `aip:publish` |
+| `POST /bundles` (a draft) | run on the name of the uploaded bundle's procedure. A draft follows its name like everything else, and a copy of a built-in is no exception: the built-ins are run as published |
+| `POST /runs` | run on the name of the bundle's procedure; a built-in needs only a pass |
+| `GET /runs` | the caller's own runs (those whose `user_id` is theirs), and every run of the names the caller may audit. A filter narrows that and never widens it |
+| `GET /runs/{run_id}` | the caller's own run, or audit on its procedure's name |
+| `GET /audit`, `GET /audit/{query}`, `GET /export/runs` | an `aip:audit:` role |
+
+A call the roles do not allow is 403 `forbidden`, and the message says who, what, on which
+procedure and which role is missing: "ravi may not record a run of the procedure
+'hr_onboarding': that needs the role `aip:run:hr_onboarding` (or one whose pattern covers that
+name, such as `aip:run:hr_*`)". The error carries the same as fields: `needs`, the roles any one
+of which would do, and `procedure`. A procedure the caller may not see is refused this way
+whether or not it exists; one they may see and that does not exist is 404. The decision is a
+pure function of the roles and the name (`aip.server.access.may`), so nothing about it is stored
+or kept between requests, and a role added or removed at the provider counts from the caller's
+next pass.
+
+A refused `POST /runs` does not stop anything: the run happens on the caller's machine, so the
+client reports the stop as not recorded, with the server's sentence, and the run goes on. The
+server decides who fetches a procedure, whose runs it records and who reads them; it cannot stop
+someone running a bundle file they already hold.
 
 **Identity.** A run says who ran it: `agent` and `session` are the client's claim (`--agent`,
 `AIP_AGENT`, `--session`, `AIP_SESSION`); `user` is the server's, the name of the token the run

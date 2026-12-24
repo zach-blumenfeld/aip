@@ -20,16 +20,33 @@ and a `Verifier` checks each call's pass with the provider's public keys and not
 
 The key cache is the only thing kept between requests: no user, role or pass is stored.
 
+What a caller may do is decided from those roles and the name of the procedure a call touches,
+by `may(caller, action, name)`, a pure function the app asks at each route:
+
+- `aip:publish` publishes, pins and retires any procedure and sees every procedure; not runs;
+- `aip:run:<name or pattern>` finds and fetches the procedures it covers, uploads drafts of
+  them and records runs of them;
+- `aip:audit:<name or pattern>` reads the procedures it covers and every run of them, and
+  cannot record one;
+- every signed-in caller may see and run the four built-in procedures (`BUILTINS`), since
+  `aip agent` cannot work without `assist`.
+
+A pattern's `*` matches any run of characters (`covers`): `aip:run:lending_*` covers every name
+that starts with `lending_`, and `aip:run:*` covers all. Roles add up and nothing takes one
+away. `refusal` is the sentence a refused call is answered with: who, what, on which procedure,
+and the role that would allow it.
+
 This is the one module that uses the JWT library (`pyjwt`), and it imports it only when a
 `Verifier` is built, so an open server and a server with tokens never load it.
 """
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 JSON = dict[str, Any]
 
@@ -41,6 +58,19 @@ REFETCH_AFTER = 10.0                                # seconds between two fetche
 # What a pass may be signed with: a public-key signature only. A pass signed with a shared
 # secret (HS256) or with nothing (`none`) is refused whatever the provider's document says.
 ALGORITHMS = ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA")
+
+# The roles an identity provider hands out, and the procedures every signed-in caller may run.
+PUBLISH_ROLE = "aip:publish"
+RUN_ROLE = "aip:run:"                                # followed by a procedure's name or a pattern
+AUDIT_ROLE = "aip:audit:"
+BUILTINS = frozenset({"make_procedure", "build_procedure", "edit_procedure", "assist"})
+
+# What a call does to a procedure, which `may` answers for.
+SEE = "see"                                          # find it, describe it, fetch its bundle and its graph
+RUN = "run"                                          # record a run of it
+DRAFT = "draft"                                      # upload a bundle of it with no revision
+AUDIT = "audit"                                      # read every run of it, whoever ran it
+PUBLISH = "publish"                                  # publish, pin, retire: any procedure
 
 SIGN_IN = "this server uses an identity provider; run `aip login`"
 CHOOSE_ONE = ("the server uses tokens or an identity provider, never both: choose one, [access] issuer or the tokens "
@@ -111,6 +141,74 @@ def caller_of(claims: Mapping[str, Any], access: Access) -> Caller:
     """The caller a verified pass describes."""
     user = next(str(claims[c]) for c in USER_CLAIMS if isinstance(claims.get(c), str) and claims[c])
     return Caller(user=user, user_id=str(claims["sub"]), roles=roles_of(claims, access))
+
+
+# ------------------------------------------------------------------- what a caller may do
+
+
+def covers(pattern: str, name: str) -> bool:
+    """Whether a role's pattern covers a procedure's name: `*` matches any run of characters
+    (none included), every other character itself."""
+    if not pattern:
+        return False
+    return re.fullmatch(".*".join(re.escape(part) for part in pattern.split("*")), name, re.DOTALL) is not None
+
+
+def patterns(caller: Caller, role: str) -> tuple[str, ...]:
+    """The names and patterns of the caller's `aip:run:` (`RUN_ROLE`) or `aip:audit:` (`AUDIT_ROLE`) roles."""
+    return tuple(sorted(r[len(role):] for r in caller.roles if r.startswith(role) and len(r) > len(role)))
+
+
+def _covered(caller: Caller, role: str, name: str) -> bool:
+    return any(covers(pattern, name) for pattern in patterns(caller, role))
+
+
+def may(caller: Caller, action: str, name: str | None = None) -> bool:
+    """May this caller do this to the procedure of this name? `action` is `SEE`, `RUN`, `DRAFT`,
+    `AUDIT` or `PUBLISH` (which takes no name: publishing is server-wide)."""
+    if action == PUBLISH:
+        return PUBLISH_ROLE in caller.roles
+    name = name or ""
+    if action == SEE:
+        return (name in BUILTINS or PUBLISH_ROLE in caller.roles or _covered(caller, RUN_ROLE, name)
+                or _covered(caller, AUDIT_ROLE, name))
+    if action == RUN:
+        return name in BUILTINS or _covered(caller, RUN_ROLE, name)
+    if action == DRAFT:                              # a built-in is run as published: a copy of one needs the role
+        return _covered(caller, RUN_ROLE, name)
+    if action == AUDIT:
+        return _covered(caller, AUDIT_ROLE, name)
+    raise ValueError(f"no such action {action!r}")
+
+
+def permitted(caller: Caller, action: str, names: Iterable[str]) -> list[str]:
+    """The names among `names` the caller may do `action` to, in order: `permitted(caller, AUDIT,
+    store.names())` is every procedure whose runs the caller may read."""
+    return [name for name in names if may(caller, action, name)]
+
+
+def needs(action: str, name: str | None = None) -> list[str]:
+    """The roles that would allow the action, any one of them, written for this name."""
+    if action == PUBLISH:
+        return [PUBLISH_ROLE]
+    if action == SEE:
+        return [f"{RUN_ROLE}{name}", f"{AUDIT_ROLE}{name}", PUBLISH_ROLE]
+    return [f"{AUDIT_ROLE if action == AUDIT else RUN_ROLE}{name}"]
+
+
+def refusal(caller: Caller, action: str, name: str | None = None) -> str:
+    """The sentence a refused call is answered with: who, what, which procedure, which role."""
+    if action == PUBLISH:
+        return f"{caller.user} may not publish, pin or retire a procedure: that needs the role `{PUBLISH_ROLE}`"
+    head, _, rest = (name or "").partition("_")
+    wider = f"{head}_*" if rest else "*"
+    role = AUDIT_ROLE if action == AUDIT else RUN_ROLE
+    pattern = f"or one whose pattern covers that name, such as `{role}{wider}`"
+    if action == SEE:
+        return (f"{caller.user} may not see the procedure {name!r}: that needs the role `{RUN_ROLE}{name}` or "
+                f"`{AUDIT_ROLE}{name}` ({pattern}), or `{PUBLISH_ROLE}`")
+    what = {RUN: "record a run of", DRAFT: "upload a draft of", AUDIT: "read other users' runs of"}[action]
+    return f"{caller.user} may not {what} the procedure {name!r}: that needs the role `{role}{name}` ({pattern})"
 
 
 def fetch_json(url: str) -> JSON:
@@ -206,5 +304,6 @@ class Verifier:
         return caller_of(claims, access)
 
 
-__all__ = ["ALGORITHMS", "Access", "AccessError", "CHOOSE_ONE", "Caller", "SIGN_IN", "Verifier", "bearer", "caller_of",
-           "fetch_json", "roles_of"]
+__all__ = ["ALGORITHMS", "AUDIT", "AUDIT_ROLE", "Access", "AccessError", "BUILTINS", "CHOOSE_ONE", "Caller", "DRAFT", "PUBLISH",
+           "PUBLISH_ROLE", "RUN", "RUN_ROLE", "SEE", "SIGN_IN", "Verifier", "bearer", "caller_of", "covers", "fetch_json", "may",
+           "needs", "patterns", "permitted", "refusal", "roles_of"]

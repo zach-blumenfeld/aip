@@ -26,7 +26,7 @@ from aip.sdk import Done, NoAgentModel, Paused
 from aip.client.server import Server
 from aip.compiler import example_dir, relate
 
-from served import Served
+from served import serve
 
 pytestmark = pytest.mark.skipif(not relate.available(), reason="relate is not installed")
 
@@ -244,14 +244,14 @@ def _act_module():
     return module
 
 
-def test_act_refuses_to_publish_over_a_taken_name_and_publishes_a_draft(tmp_path, monkeypatch):
-    fake = Served(token_names={"secret": "zach"})
+def test_act_refuses_to_publish_over_a_taken_name_and_publishes_a_draft(tmp_path, monkeypatch, server_state):
+    fake = serve(server_state)
     monkeypatch.chdir(tmp_path)
     (tmp_path / "ticket_triage").mkdir()            # a folder named as the procedure is not the catalog (A3's live proof)
     (tmp_path / "ticket_triage" / "procedure.aip").write_text(
         (example_dir("ticket-triage") / "procedure.aip").read_text(encoding="utf-8"), encoding="utf-8")
     try:
-        c = aip.Client(Server("http://testserver", token="secret", session=fake), agent="tests")
+        c = aip.Client(Server("http://testserver", token=fake.token, session=fake), agent="tests")
         c.publish(example_dir("billing-support"))
         module = _act_module()
         taken = module.publish(c, {"path": str(example_dir("billing-support"))})

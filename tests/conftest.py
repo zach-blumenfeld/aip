@@ -5,11 +5,20 @@ so neither the client's `config.json` nor the server's `server.toml` in the deve
 `AIP_LOCAL_DATA` and `AIP_LOCAL_PORT` keep a test that asks for the local server (`aip config
 server local`) away from the developer's own store and from a local server that may be running.
 
-`served.py` is the real server in process, which the client's tests run against."""
+`served.py` is the real server in process, which the client's tests run against, and
+`provider.py` the stand-in identity provider. A test that takes `server_state` runs three times,
+against an open server, a server with tokens and a server with an identity provider
+(`served.serve(server_state)`): every test of the client that reaches a server takes it."""
 
 import pytest
 
 collect_ignore = ["served.py"]
+
+
+@pytest.fixture(params=["open", "tokens", "provider"])
+def server_state(request) -> str:
+    """Each of the three states a server can be in, in turn."""
+    return request.param
 
 
 @pytest.fixture(autouse=True)

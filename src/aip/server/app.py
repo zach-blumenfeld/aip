@@ -54,6 +54,25 @@ A server told to use an identity provider (`access`, `aip.server.access`) has no
 call but `GET /health` carries a pass the provider signed, loopback callers included, and the
 `user` and `user_id` of a run come from it. No pass is 401 `missing_token`, a pass past its
 expiry 401 `expired_token`, and one that fails any other check 401 `invalid_token`.
+
+On such a server the roles in the pass decide every call, by the name of the procedure it touches
+(`aip.server.access.may`; the scopes above belong to tokens and are not looked at):
+
+- the lists (`GET /catalog`, `/catalog/search`, `/bundles`) hold what the caller may run or audit,
+  everything for `aip:publish`, and always the built-ins;
+- a reference or a bundle, its `.rl` and its graph: run or audit on its procedure's name, or
+  `aip:publish`, or a built-in;
+- publish, pin, retire: `aip:publish`;
+- a draft (`POST /bundles`): run on the uploaded bundle's procedure name;
+- `POST /runs`: run on the name of the bundle's procedure, which is the name the run is recorded
+  under whatever the client wrote; a built-in needs only a pass;
+- `GET /runs`: the caller's own runs (by `user_id`) and every run of the names they may audit;
+  `GET /runs/{run_id}`: the caller's own run, or audit on its procedure's name;
+- the audit queries and the export: an `aip:audit:` role.
+
+A call the roles do not allow is 403 `forbidden`, with a sentence that names the role it needs
+and the procedure, and the same under `needs` (the roles, any one of which would do) and
+`procedure`.
 """
 
 from __future__ import annotations
@@ -74,6 +93,7 @@ from starlette.concurrency import run_in_threadpool
 
 from aip.compiler.bundle import BUNDLE_SUFFIX, Bundle, BundleError
 from aip.server import audit
+from aip.server import access as roles
 from aip.server.access import CHOOSE_ONE, SIGN_IN, Access, AccessError, Caller, Verifier, bearer
 from aip.server.store import InvalidRun, NotFound, RetiredRevision, UnknownBundle
 
@@ -260,13 +280,42 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
             request.state.caller = verifier.verify(token)
         return request.state.caller
 
+    def allow(request: Request, action: str, name: str | None = None) -> Caller | None:
+        """On a server with an identity provider, the caller, after their roles allow `action` on
+        the procedure `name` (403 `forbidden` otherwise, saying which role is missing); None on
+        any other server, where the token's scope has already decided."""
+        caller = caller_of(request)
+        if caller is not None and not roles.may(caller, action, name):
+            extra = {} if name is None else {"procedure": name}
+            raise ApiError(403, "forbidden", roles.refusal(caller, action, name), needs=roles.needs(action, name), **extra)
+        return caller
+
+    def auditor(request: Request) -> Caller | None:
+        """The caller, who holds an audit role (what the audit queries and the export ask for)."""
+        caller = caller_of(request)
+        if caller is not None and not roles.patterns(caller, roles.AUDIT_ROLE):
+            raise ApiError(403, "forbidden", f"{caller.user} may not ask the audit queries or export runs: that needs an "
+                           f"`{roles.AUDIT_ROLE}` role, such as `{roles.AUDIT_ROLE}*`", needs=[f"{roles.AUDIT_ROLE}*"])
+        return caller
+
     def require(scope: str):
+        """What a route needs before it starts. With tokens, the scope. With an identity provider,
+        a pass, and `aip:publish` where the scope is `publish`; every other route asks `allow`
+        itself, once it knows the name of the procedure the call touches."""
         def check(request: Request) -> None:
-            if caller_of(request) is not None:       # signed in: every scope, until roles decide each call
+            if caller_of(request) is not None:
+                if scope == PUBLISH:
+                    allow(request, roles.PUBLISH)
                 return
             if scope not in token_of(request).scopes:
                 raise ApiError(403, "forbidden", f"this call needs the {scope!r} scope")
         return Depends(check)
+
+    def seen(request: Request, rows: list[JSON]) -> list[JSON]:
+        """The rows of a list (each with a `name`) the caller may see; all of them on a server
+        with no identity provider."""
+        caller = caller_of(request)
+        return rows if caller is None else [row for row in rows if roles.may(caller, roles.SEE, row["name"])]
 
     def resolve(ref: str) -> tuple[str, str, str]:
         try:
@@ -299,12 +348,14 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
     # ------------------------------------------------------------------ catalog
 
     @app.get("/catalog", dependencies=[require(READ)])
-    def list_catalog() -> list[JSON]:
-        return store.catalog()
+    def list_catalog(request: Request) -> list[JSON]:
+        return seen(request, store.catalog())
 
     @app.get("/catalog/search", dependencies=[require(READ)])
-    def search(q: str = Query(""), limit: int = Query(10, ge=1, le=100)) -> list[JSON]:
-        return store.search(q, limit)
+    def search(request: Request, q: str = Query(""), limit: int = Query(10, ge=1, le=100)) -> list[JSON]:
+        if caller_of(request) is None:
+            return store.search(q, limit)
+        return seen(request, store.search(q, len(store.catalog()) or 1))[:limit]   # the best `limit` of what the caller may see
 
     @app.post("/catalog", dependencies=[require(PUBLISH)])
     async def publish(request: Request) -> JSON:
@@ -317,6 +368,7 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
 
     @app.get("/catalog/{ref}", dependencies=[require(READ)])
     def info(ref: str, request: Request):
+        allow(request, roles.SEE, ref.partition("@")[0])
         name, revision, bundle_id = resolve(ref)
         return bundle_reply(request, bundle_id, f"{name}@{revision}", store.describe(f"{name}@{revision}"))
 
@@ -324,7 +376,8 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
         return {**about, "bundle_id": bundle_id, "graph": store.bundle_graph(bundle_id).to_dict()}
 
     @app.get("/catalog/{ref}/graph", dependencies=[require(READ)])
-    def revision_graph(ref: str) -> JSON:
+    def revision_graph(ref: str, request: Request) -> JSON:
+        allow(request, roles.SEE, ref.partition("@")[0])
         name, revision, bundle_id = resolve(ref)
         return graph_reply(bundle_id, {"name": name, "revision": revision, "draft": False})
 
@@ -349,20 +402,24 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
 
         def work() -> JSON:
             bundle = read_upload(data)
+            allow(request, roles.DRAFT, bundle.name)
             return store.draft(bundle, describe_bundle(bundle))
         return await run_in_threadpool(work)
 
     @app.get("/bundles", dependencies=[require(READ)])
-    def list_bundles(drafts: bool | None = Query(None)) -> list[JSON]:
-        return store.bundles(drafts)
+    def list_bundles(request: Request, drafts: bool | None = Query(None)) -> list[JSON]:
+        return seen(request, store.bundles(drafts))
 
     @app.get("/bundles/{bundle_id}", dependencies=[require(READ)])
     def bundle(bundle_id: str, request: Request):
+        if caller_of(request) is not None:
+            allow(request, roles.SEE, store.bundle_name(bundle_id))
         return bundle_reply(request, bundle_id, bundle_id[:12], store.describe_bundle(bundle_id))
 
     @app.get("/bundles/{bundle_id}/graph", dependencies=[require(READ)])
-    def bundle_graph(bundle_id: str) -> JSON:
+    def bundle_graph(bundle_id: str, request: Request) -> JSON:
         about = store.describe_bundle(bundle_id)
+        allow(request, roles.SEE, about["name"])
         return graph_reply(bundle_id, {"name": about["name"], "revision": about["revision"], "draft": about["draft"]})
 
     # --------------------------------------------------------------------- runs
@@ -370,31 +427,46 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
     @app.post("/runs", dependencies=[require(RUN)])
     def record(body: JSON, request: Request) -> JSON:
         caller = caller_of(request)
-        if caller is not None:
-            return store.record(dict(body), user=caller.user, user_id=caller.user_id)
-        return store.record(dict(body), user=token_of(request).name)
+        if caller is None:
+            return store.record(dict(body), user=token_of(request).name)
+        run = dict(body)
+        bundle_id = run.get("bundle_id")
+        if isinstance(bundle_id, str) and store.has_bundle(bundle_id):   # anything else, the store refuses in its own words
+            run["name"] = store.bundle_name(bundle_id)                   # the name access is decided on is the bundle's
+            allow(request, roles.RUN, run["name"])
+        return store.record(run, user=caller.user, user_id=caller.user_id)
 
     @app.get("/runs", dependencies=[require(READ)])
-    def list_runs(name: str | None = Query(None), status: str | None = Query(None), agent: str | None = Query(None),
-                  session: str | None = Query(None), user: str | None = Query(None), draft: bool | None = Query(None),
-                  limit: int = Query(50, ge=1, le=1000)) -> list[JSON]:
-        return store.runs(name=name, status=status, agent=agent, session=session, user=user, draft=draft, limit=limit)
+    def list_runs(request: Request, name: str | None = Query(None), status: str | None = Query(None),
+                  agent: str | None = Query(None), session: str | None = Query(None), user: str | None = Query(None),
+                  draft: bool | None = Query(None), limit: int = Query(50, ge=1, le=1000)) -> list[JSON]:
+        caller = caller_of(request)
+        if caller is None:
+            return store.runs(name=name, status=status, agent=agent, session=session, user=user, draft=draft, limit=limit)
+        return store.runs(name=name, status=status, agent=agent, session=session, user=user, draft=draft, limit=limit,
+                          names=roles.permitted(caller, roles.AUDIT, store.names()), owner=caller.user_id)
 
     @app.get("/runs/{run_id}", dependencies=[require(READ)])
-    def get_run(run_id: str) -> JSON:
-        return store.run(run_id)
+    def get_run(run_id: str, request: Request) -> JSON:
+        run = store.run(run_id)
+        caller = caller_of(request)
+        if caller is not None and (run.get("identity") or {}).get("user_id") != caller.user_id:
+            allow(request, roles.AUDIT, run.get("name") or "")
+        return run
 
     # -------------------------------------------------------------------- audit
 
     @app.get("/audit", dependencies=[require(READ)])
-    def list_audit() -> list[JSON]:
+    def list_audit(request: Request) -> list[JSON]:
+        auditor(request)
         return [{**row, "path": f"/audit/{row['query']}"} for row in audit.listing()]
 
     @app.get("/audit/{query}", dependencies=[require(READ)])
-    def audit_query(query: str, name: str | None = Query(None), agent: str | None = Query(None),
+    def audit_query(query: str, request: Request, name: str | None = Query(None), agent: str | None = Query(None),
                     session: str | None = Query(None), user: str | None = Query(None), draft: bool | None = Query(None),
                     window: int = Query(audit.DEFAULT_WINDOW, ge=1, le=100000), limit: int = Query(audit.DEFAULT_LIMIT, ge=1, le=10000),
                     repeats: int = Query(audit.DEFAULT_REPEATS, ge=0, le=100000), key: str | None = Query(None)) -> list[JSON]:
+        auditor(request)
         try:
             return audit.run(store, query, name=name, agent=agent, session=session, user=user, draft=draft, window=window,
                              limit=limit, repeats=repeats, key=key)
@@ -404,8 +476,9 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
     # ------------------------------------------------------------------- export
 
     @app.get("/export/runs", dependencies=[require(READ)])
-    def export_runs(name: str | None = Query(None), since: str | None = Query(None), agent: str | None = Query(None),
+    def export_runs(request: Request, name: str | None = Query(None), since: str | None = Query(None), agent: str | None = Query(None),
                     session: str | None = Query(None), user: str | None = Query(None), draft: bool | None = Query(None)):
+        auditor(request)
         with tempfile.TemporaryDirectory(prefix="aip-export-") as tmp:
             path = Path(tmp) / f"runs{BUNDLE_SUFFIX}"
             counted = store.export_runs(path, name=name, since=since_of(since), agent=agent, session=session, user=user, draft=draft)

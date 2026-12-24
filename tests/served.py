@@ -7,7 +7,14 @@ backends.
 `requests` lists every call made, and `runs[run_id]` is the server's record of a run, so a test
 can say what the client sent and what the store kept. The catalog starts empty: the bundles the
 package ships (`make_procedure`) are not published here unless a test asks (`builtins=True`), so
-a test's catalog holds what the test published."""
+a test's catalog holds what the test published.
+
+A server is in one of three states (`STATES`): open, with tokens, or with an identity provider.
+`serve(state)` is a server in that state with one caller who may do everything, `zach`: what
+the client sends for them is `served.token` (nothing, the token `secret`, or a pass from the
+stand-in provider of `tests/provider.py` with `EVERYTHING`), and `served.identity(...)` is the
+identity such a server writes on their runs. The `server_state` fixture of `tests/conftest.py`
+runs a test once in each state, which is how the client's tests are held to all three."""
 
 from __future__ import annotations
 
@@ -19,6 +26,9 @@ from aip.server.app import Token, create_app
 from aip.server.backends.relate import RelateBackend
 
 JSON = dict[str, Any]
+
+STATES = ("open", "tokens", "provider")
+EVERYTHING = ("aip:publish", "aip:run:*", "aip:audit:*")     # the roles of a caller who may do everything
 
 
 class DownSession:
@@ -52,6 +62,16 @@ class Served:
         self.http = TestClient(self.app)
         self.requests: list[tuple[str, str]] = []
         self.runs = _Runs(self.store)
+        self.state = "provider" if options.get("access") is not None else "tokens" if tokens else "open"
+        self.token: str | None = None            # what a client sends to be `user` (set by `serve`)
+        self.user: str | None = None             # who the server says that is; nobody on an open server
+        self.user_id: str | None = None          # and their id, which only an identity provider gives
+        self.provider: Any = None
+
+    def identity(self, **fields: Any) -> JSON:
+        """The identity this server writes on a run of `serve`'s caller: the fields the client
+        sent (`agent`, `session`, ...), the server's `user`, and `user_id` where there is one."""
+        return {**fields, "user": self.user, **({"user_id": self.user_id} if self.user_id else {})}
 
     def request(self, method: str, path: str, **kwargs: Any):
         self.requests.append((method, path))
@@ -60,6 +80,29 @@ class Served:
     def close(self) -> None:
         self.http.close()
         self.backend.close()
+        if self.provider is not None:
+            self.provider.close()
+
+
+def serve(state: str = "tokens", user: str = "zach", backend: Any = None, **options: Any) -> Served:
+    """A server in one of the three `STATES`, and the one caller the tests act as, who may do
+    everything there: anyone on an open server, the holder of the token `secret` (named `user`)
+    on a server with tokens, and on a server with an identity provider `user` signed in with a
+    pass that holds `EVERYTHING`."""
+    if state == "open":
+        return Served(backend, **options)
+    if state == "tokens":
+        served = Served(backend, token_names={"secret": user}, **options)
+        served.token, served.user = "secret", user
+        return served
+    assert state == "provider", f"a server is open, has tokens or has a provider, not {state!r}"
+    from provider import Provider
+
+    provider = Provider()
+    served = Served(backend, access=provider.verifier(), **options)
+    served.provider, served.user, served.user_id = provider, user, f"id-{user}"
+    served.token = provider.sign(user, list(EVERYTHING), expires_in=3600)
+    return served
 
 
 class Model:

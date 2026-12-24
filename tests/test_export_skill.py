@@ -21,7 +21,7 @@ from aip.compiler.skill import DESCRIPTION_LIMIT, NAME_LIMIT, render_skill, skil
 import aip
 from aip.client.cli import main
 from aip.client.server import Server
-from served import Served
+from served import serve
 
 EXAMPLES = ["billing-support", "billing-support-agent", "dynamic-policy", "fixed-policy", "make_procedure", "ticket-triage"]
 HEADING = re.compile(r"^#{3,6} (\d+)\. (?:Start|End|The loop `(\w+)`|`(\w+)` \()", re.M)
@@ -113,15 +113,15 @@ def test_export_a_folder_writes_the_page_and_the_files(tmp_path):
 
 
 @needs_relate
-def test_export_a_bundle_and_a_published_name(tmp_path):
+def test_export_a_bundle_and_a_published_name(tmp_path, server_state):
     bundle, _ = compile_folder(example_dir("billing-support"))
     write_bundle(bundle, tmp_path / "bs.rl")
     code, _, err = _call("export", str(tmp_path / "bs.rl"), "--skill", str(tmp_path / "from-file"))
     assert code == 0, err
     assert (tmp_path / "from-file" / "SKILL.md").read_text(encoding="utf-8") == _render("billing-support")[0]
-    served = Served(token_names={"secret": "zach"})
+    served = serve(server_state)
     try:
-        client = aip.Client(Server("http://testserver", token="secret", session=served), agent="tests")
+        client = aip.Client(Server("http://testserver", token=served.token, session=served), agent="tests")
         client.publish(example_dir("billing-support"))
         e = client.export_skill("billing_support@1", tmp_path / "billing-support")
     finally:

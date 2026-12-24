@@ -65,12 +65,12 @@ def test_a_run_that_executes_no_script_stops_before_the_first(touch, tmp_path, m
 
 
 @needs_relate
-def test_a_trial_is_not_recorded(touch, tmp_path):
-    from served import Served
+def test_a_trial_is_not_recorded(touch, tmp_path, server_state):
+    from served import serve
     from aip.client.server import Server
 
-    served = Served()
-    client = aip.Client(Server("http://testserver", session=served), agent="tests")
+    served = serve(server_state)
+    client = aip.Client(Server("http://testserver", token=served.token, session=served), agent="tests")
     with pytest.raises(aip.RunError) as stopped:
         client.run(touch, {}, workdir=tmp_path, scripts=False)
     assert stopped.value.error.get("recorded") is None

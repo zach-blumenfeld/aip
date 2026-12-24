@@ -31,7 +31,7 @@ from aip.client.runs import RunFile, run_path
 from aip.client.server import Server
 from aip.compiler import example_dir, relate
 from aip.mcp import INSTRUCTIONS, TOOLS, build, result_object
-from served import Model, Served
+from served import Model, serve
 
 pytestmark = pytest.mark.skipif(not relate.available(), reason=relate.INSTALL_HINT)
 
@@ -72,8 +72,8 @@ def nobody(monkeypatch):
 
 
 @pytest.fixture
-def store():
-    server = Served(token_names={"secret": "zach"})
+def store(server_state):
+    server = serve(server_state)
     yield server
     server.close()
 
@@ -240,7 +240,7 @@ def test_dynamic_policy_by_name_end_to_end_recorded_under_the_client(store, tmp_
     """The milestone's proof, in process: find the procedure, pull it, run it, answer its
     pause, and find the run on the server by the MCP client's name."""
     model = Model(0.9)
-    client = aip.Client(Server("http://testserver", token="secret", session=store), decision_client=model)
+    client = aip.Client(Server("http://testserver", token=store.token, session=store), decision_client=model)
     client.publish(POLICY)
     lines = []
 
@@ -270,7 +270,7 @@ def test_dynamic_policy_by_name_end_to_end_recorded_under_the_client(store, tmp_
     assert len(model.calls) == 1, "the two policies went to the model as one batch"
     [row] = client.runs(agent="mcp-smoke")
     assert (row.run_id, row.name, row.status, row.draft) == (run_id, "dynamic_policy", "done", False)
-    assert row.identity == {"agent": "mcp-smoke", "session": "smoke-1", "user": "zach", "agent_version": "1.0"}
+    assert row.identity == store.identity(agent="mcp-smoke", session="smoke-1", agent_version="1.0")
     assert client.runs(agent="mcp-smoke@1.0") == [], "the name alone is the filter"
     assert client.runs(agent="someone-else") == []
     record = store.runs[run_id]
@@ -331,7 +331,7 @@ def test_publish_is_a_tool_only_when_asked_for(store, tmp_path):
         again = await call("publish", target=str(example_dir("billing-support-agent")))
         found = await call("describe", target="billing_support_agent")
         return listed, first, again, found, await call("publish", target=str(broken))
-    client = aip.Client(Server("http://testserver", token="secret", session=store), home=tmp_path / "home")
+    client = aip.Client(Server("http://testserver", token=store.token, session=store), home=tmp_path / "home")
     listed, first, again, found, refused = over(build(client, publish=True), script)
     assert listed == list(ALL_TOOLS)
     assert first["name"] == "billing_support_agent" and first["revision"] == "1" and not first["existed"]

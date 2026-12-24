@@ -38,7 +38,9 @@ lists the runs and `aip runs <run_id>` prints one step by step (below).
 
 **Recording.** When a server is configured the run is posted there at every stop and the object
 carries `"recorded": true` (or `false` when the server did not take it, with the reason on
-stderr; the next stop tries again). `aip config server local`, which the installer sets, records
+stderr; the next stop tries again). A server that cannot be reached and a server that refuses
+the caller (`forbidden`: their roles do not cover the procedure) are reported the same way, the
+second in the server's own sentence, and the run goes on either way. `aip config server local`, which the installer sets, records
 on this machine with nothing to start: the first command that needs the server starts one
 (`http://127.0.0.1:8247`, its store one file under the user data directory), later commands
 reuse it, and it stops when idle (`docs/server-design.md`, The local server). `aip config server

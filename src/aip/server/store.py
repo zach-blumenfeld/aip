@@ -193,6 +193,8 @@ RETURN b.bundle_id AS bundle_id, b.name AS name, b.description AS description, b
 ORDER BY stored_at DESC, bundle_id
 """
 
+NAMES = "MATCH (b:Bundle) RETURN DISTINCT b.name AS name ORDER BY name"
+
 DESCRIBED = "MATCH (b:Bundle {bundle_id: $bundle}) RETURN b.described AS described, b.draft AS draft, b.stored_at AS stored_at"
 
 SEARCH_TEXT = """
@@ -265,6 +267,7 @@ MATCH (r:Run)
 WHERE ($name IS NULL OR r.name = $name) AND ($status IS NULL OR r.status = $status)
   AND ($agent IS NULL OR r.agent = $agent) AND ($session IS NULL OR r.session = $session)
   AND ($user IS NULL OR r.user = $user OR r.user_id = $user) AND ($draft IS NULL OR r.draft = $draft)
+  AND ($names IS NULL OR r.name IN $names OR r.user_id = $owner)
 """
 LIST_RUNS = RUN_FILTER + """
 RETURN r.run_id AS run_id, r.name AS name, r.revision AS revision, r.bundle_id AS bundle_id, r.status AS status, r.draft AS draft,
@@ -476,6 +479,17 @@ class Store:
                 write_graph(conn, graph, bundle_id)
             return path.read_bytes()
 
+    def bundle_name(self, bundle_id: str) -> str:
+        """The name of the procedure a held bundle is of, which is what access is decided on."""
+        rows = self.graph.read(HELD, bundle=bundle_id)
+        if not rows:
+            raise NotFound(f"the store holds no bundle {bundle_id}")
+        return rows[0]["name"]
+
+    def names(self) -> list[str]:
+        """The name of every procedure the store holds a bundle of, published or a draft."""
+        return [row["name"] for row in self.graph.read(NAMES)]
+
     def describe_bundle(self, bundle_id: str) -> JSON:
         """A bundle's description by id, with `draft` and, when it is published, the `revision`
         it is published as."""
@@ -670,10 +684,14 @@ class Store:
         return self.graph.reading(tx_fn)
 
     def runs(self, name: str | None = None, status: str | None = None, agent: str | None = None, session: str | None = None,
-             user: str | None = None, draft: bool | None = None, limit: int = 50) -> list[JSON]:
+             user: str | None = None, draft: bool | None = None, limit: int = 50, names: list[str] | None = None,
+             owner: str | None = None) -> list[JSON]:
         """Runs, most recently started first: one row each, with `identity` as the record has it and
-        `result`, what the run ended with (null until it is done)."""
-        rows = self.graph.read(LIST_RUNS, name=name, status=status, agent=agent, session=session, user=user, draft=draft, limit=limit)
+        `result`, what the run ended with (null until it is done). With `names` (a server with an
+        identity provider), only the runs of those procedures and the runs whose `user_id` is `owner`:
+        what a caller may audit, and their own."""
+        rows = self.graph.read(LIST_RUNS, name=name, status=status, agent=agent, session=session, user=user, draft=draft, limit=limit,
+                               names=names, owner=owner)
         return [{"run_id": r["run_id"], "name": r["name"], "revision": r["revision"], "bundle_id": r["bundle_id"], "status": r["status"],
                  "draft": bool(r["draft"]),
                  "identity": {"agent": r["agent"], "session": r["session"], "user": r["user"],
@@ -696,7 +714,8 @@ class Store:
         from aip.compiler import relate
         from aip.server.backends.relate import ConnectionGraph
 
-        found = self.graph.read(EXPORT_RUNS, name=name, status=None, agent=agent, session=session, user=user, draft=draft, since=since)
+        found = self.graph.read(EXPORT_RUNS, name=name, status=None, agent=agent, session=session, user=user, draft=draft, since=since,
+                                names=None, owner=None)
         if not found:
             raise NotFound("no runs match" + (f" since {since}" if since else ""))
         bundle_ids = list(dict.fromkeys(row["bundle_id"] for row in found))

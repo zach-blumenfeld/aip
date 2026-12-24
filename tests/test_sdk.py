@@ -31,7 +31,7 @@ from aip.client import bundles
 from aip.client.cli import ALIASES, COMMANDS, main
 from aip.client.runs import RunFile, run_path
 from aip.client.server import Server
-from served import DownSession, Served
+from served import DownSession, serve
 
 pytestmark = pytest.mark.skipif(not relate.available(), reason=relate.INSTALL_HINT)
 
@@ -74,9 +74,10 @@ def no_key(monkeypatch):
 
 
 @pytest.fixture
-def fake():
-    """The real server in process, over an in-memory store (the name is from when it was a fake)."""
-    server = Served(token_names={"secret": "zach"})
+def fake(server_state):
+    """The real server in process, over an in-memory store (the name is from when it was a fake),
+    in each of the three states a server can be in."""
+    server = serve(server_state)
     yield server
     server.close()
 
@@ -84,7 +85,7 @@ def fake():
 @pytest.fixture
 def served(fake) -> aip.Client:
     """A client on the server, with a fake model, with `billing-support` published through the SDK."""
-    client = aip.Client(Server("http://testserver", token="secret", session=fake), decision_client=FakeTypeSafe(0.9), agent="tests")
+    client = aip.Client(Server("http://testserver", token=fake.token, session=fake), decision_client=FakeTypeSafe(0.9), agent="tests")
     published = client.publish(EXAMPLE)
     assert published == sdk.Published("billing_support", "1", published.bundle_id, False)
     return client
@@ -498,11 +499,11 @@ def test_runs_are_recorded_by_name_and_as_drafts(served, fake, tmp_path):
     assert isinstance(done, aip.Done) and done.recorded is True
     stored = fake.runs[done.run_id]
     assert (stored["name"], stored["revision"], stored["draft"], stored["status"]) == ("billing_support", "1", False, "done")
-    assert stored["identity"] == {"agent": "tests", "session": "demo", "user": "zach"}, "the server names the user from the token"
+    assert stored["identity"] == fake.identity(agent="tests", session="demo"), "the server names the user from the token or the pass"
     assert [e["step"] for e in stored["history"]] == ["start", "triage", "by_tone", "escalate", "end"]
     handle = RunFile.load(done.run_file)
     assert (handle.origin, handle.revision, handle.server, handle.recorded) == ("name", "1", "http://testserver", True)
-    assert handle.run["identity"]["user"] == "zach"
+    assert handle.run["identity"].get("user") == fake.user and handle.run["identity"].get("user_id") == fake.user_id
 
     before = list(fake.requests)
     paused = served.run(EXAMPLE, {"message": CALM}, workdir=tmp_path)           # a folder, whose bundle is the published one
@@ -528,10 +529,10 @@ def test_runs_are_recorded_by_name_and_as_drafts(served, fake, tmp_path):
     assert [r.run_id for r in served.runs(session="demo")] == [done.run_id]
     assert [r.run_id for r in served.runs(status="paused")] == [drafted.run_id]
     assert [r.run_id for r in served.runs(draft=True)] == [drafted.run_id] and len(served.runs(draft=False)) == 2
-    assert len(served.runs(user="zach")) == 3 and served.runs(user="nobody") == []
+    assert len(served.runs(user=fake.user)) == 3 and served.runs(user="nobody") == []
     run_path(done.run_id).unlink()
     remote = served.run_record(done.run_id)                                      # no run file here: the server's record
-    assert isinstance(remote, sdk.RunRecord) and remote.identity["user"] == "zach" and remote.status == "done"
+    assert isinstance(remote, sdk.RunRecord) and remote.identity["user"] == fake.user and remote.status == "done"
     queries = served.audit()
     assert [q.query for q in queries] == [
         "confidence-fired", "failing-aggregations", "model-answers", "agent-work", "failing-scripts", "untaken-branches", "repeated-cycles",
