@@ -259,7 +259,7 @@ two things has to hold.
 |---|---|
 | has tokens | opens on a sign-in screen that asks for one. A token the server accepts opens the catalog, and the header says whose it is and what it allows ("read only" for the read-only token); one it refuses stays on the screen with the server's reason. The browser keeps the token until you sign out, so a new tab does not ask again |
 | is open | opens on the catalog: there is nothing to sign in to |
-| uses an identity provider | says to use the console on your own machine, signed in with `aip login`. Signing in from the hosted page is not built yet ([#55](https://github.com/zach-blumenfeld/aip/issues/55)) |
+| uses an identity provider | opens on a sign-in screen with one button, which takes you to the identity provider and brings you back to the page you asked for, signed in. The header says who you are and your AIP roles. What to set up for it is [below](#signing-in-to-the-hosted-console-through-an-identity-provider) |
 
 Give the people who only look the read-only token. The page is as trusted as the address it is
 served from: the browser keeps the token for that origin, where any script the origin serves can
@@ -269,8 +269,60 @@ it holds (`GET /whoami`).
 
 What was checked: the console's test suite builds the static folder with `--static`, serves it
 with a plain web server under a path of its own on another origin than the server, and opens
-every read page and the sign-in screen against a server with tokens, an open one and one with an
-identity provider. The Caddy configuration above was not run for this page.
+every read page and the sign-in screen against a server with tokens and an open one. Against a
+server with an identity provider it signs in through the sign-in page of the suite's stand-in
+provider, opens every read page, signs out, lets a pass run out and be renewed, and refuses a
+sign-in. No real identity provider has been tried with the hosted page yet, and the Caddy
+configuration above was not run for this page.
+
+#### Signing in to the hosted console through an identity provider
+
+On a server with `[access]`, the hosted page signs people in the way a web application does:
+the browser goes to the identity provider, the person signs in there, and the provider sends
+the browser back with a code that the page exchanges for a pass (the authorization-code flow
+with PKCE). The page holds no secret, and uses the application the server already names
+(`client_id` under `[access]`, else the audience), the one `aip login` signs in to. Three things
+have to be in place.
+
+**At the identity provider**, on that application:
+
+| What | The value |
+|---|---|
+| Kind of application | A public client (a single-page application): no client secret, the authorization-code flow with PKCE (`S256`). `aip login` needs the same application to allow the device flow, so one application serves both |
+| Redirect address | The console's address exactly as people open it, ending in `/`, with no `index.html` and nothing after: `https://console.example.com/`, or `https://aip.example.com/console/` behind the reverse proxy above. The page sends that address and no other, whichever of its pages was asked for |
+| Post-logout redirect address | The same address. Signing out sends the browser to the provider to end its session there, and the provider sends it back here |
+| Allowed web origins (CORS) | The console's origin (scheme, host and port, no path): `https://console.example.com`. The page calls the provider's discovery document and its token endpoint from the browser |
+| Scopes | `openid profile email offline_access`, the ones `aip login` asks for. `offline_access` is what lets the page renew a pass; without it the person signs in again when the pass runs out |
+
+**At the AIP server**, the page's origin in `allow_origins`, as in step 2, unless one address
+serves both.
+
+**The page itself** has to be served over HTTPS (or from `localhost`): a browser gives a page on
+plain HTTP no way to compute the challenge the flow needs, and the page says so in place of
+signing in.
+
+What the page does with the sign-in:
+
+- **It keeps the pass for the tab.** The pass, the token that renews it and the id token are in
+  the tab's session storage: a reload stays signed in, closing the tab forgets them, and
+  nothing is written anywhere that outlives the tab. A new tab opens on the sign-in screen;
+  its button comes straight back signed in while the identity provider still knows you, with no
+  password asked.
+- **It renews the pass** shortly before it runs out, and when the server answers that it has,
+  with the renewal token, and the person notices nothing. When the provider no longer renews
+  it (an administrator signed the person out, or the renewal token ran out), the page goes back
+  to the sign-in screen and says so.
+- **"Sign out" forgets all three and ends the session at the identity provider**, when its
+  discovery document names an `end_session_endpoint`: otherwise the next person at that browser
+  would be signed back in as you by pressing the button. This signs you out of the identity
+  provider in that browser, so other applications that use it ask again too. A provider with no
+  such endpoint is left alone, and the tab only forgets.
+- **A sign-in that fails says why** on the sign-in screen: the provider refused it, or what came
+  back was not the answer to the sign-in this tab started (its `state` differs), in which case
+  the code is not used.
+
+A role taken away shows at the next renewal, as everywhere else. The same trust applies as with a
+token: a script served from the page's origin can read what the tab keeps.
 
 ### Tokens and what each can do
 

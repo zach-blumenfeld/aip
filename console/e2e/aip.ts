@@ -99,12 +99,26 @@ export const ACCESS_WORKDIR = path.join(E2E, "work-access");
 export const RUNNER = "zach";
 export const RUNNER_ROLES = ["aip:run:lending_*"];
 export const PUBLISHER = { id: "robot", secret: "its-secret", roles: ["aip:publish"] };
+/** Who signs in on the hosted page, through the provider's own sign-in page (hosted.spec.ts): `ana` reads the lending
+ *  team's procedures and every run of them, and `tim` is a runner whose passes last a few seconds, so one runs out
+ *  while the page is open. */
+export const READER = "ana";
+export const READER_ROLES = ["aip:audit:lending_*", "aip:run:lending_*"];     // in the order the server lists them
+export const SHORT = "tim";
+export const SHORT_ROLES = ["aip:run:lending_*"];
+export const SHORT_LIFETIME = 4;
 
 /** Two teams' procedures, by name: the lending team's, which zach may run, and one of HR's, which zach may not see. */
 export const LENDING = ["lending_loan_review", "lending_refund"];
 export const HR = "hr_onboarding";
 export const BUILTINS = ["assist", "build_procedure", "edit_procedure", "make_procedure"];
 export const teamFolder = (name: string) => path.join(E2E, "teams", name);
+/** A second revision of one of the lending team's (one line of its policy changed), for the diff. */
+export const REVISED = "lending_refund";
+export const REVISED_DIR = path.join(E2E, "teams-v2", REVISED);
+export const REVISED_FILE = "assets/policy.md";
+export const REVISED_OLD_LINE = "4. Under 300 words.";
+export const REVISED_NEW_LINE = "4. Under 250 words.";
 
 /** The CLI's environment at the console that faces the server with the identity provider: its own config file, which is
  *  where `aip login` keeps the sign-in (and which starts out absent: nobody signed in), and its own run files. */
@@ -125,6 +139,19 @@ export function accessAip(args: string[], account?: { id: string; secret: string
   });
 }
 
+/** `aip <args>` against the server with the identity provider as zach, signed in with a config file of its own
+ *  (the provider approves every device code as zach), so the sign-in at the console of access.spec.ts is not touched:
+ *  hosted.spec.ts makes the runs its reader reads with it. */
+export function runnerAip(args: string[], input?: unknown): string {
+  return execFileSync(path.join(BIN, "aip"), args, {
+    cwd: path.join(E2E, "work-runner"),
+    env: { ...process.env, ...CLI_ENV, AIP_HOME: path.join(E2E, "home-runner"), AIP_CONFIG: path.join(E2E, "runner-config.json"),
+           AIP_SERVER: ACCESS_SERVER, AIP_AGENT: "e2e" },
+    input: input === undefined ? undefined : JSON.stringify(input),
+    encoding: "utf8",
+  });
+}
+
 // ------------------------------------------------------------------ the hosted, read-only console (aip#35)
 
 /** A server with tokens that asks loopback callers for one too, as a server off this machine would, and the hosted
@@ -140,6 +167,9 @@ export const HOSTED_WORKDIR = path.join(E2E, "work-hosted");
 /** The static folder, and the path the web server puts it under. */
 export const HOSTED_DIR = path.join(E2E, "hosted");
 export const HOSTED_PATH = "/team/console/";
+/** The hosted page's address: what it sends the identity provider as its redirect address, and so what is
+ *  registered there (aip#55). */
+export const HOSTED_PAGE = `http://localhost:${HOSTED_CONSOLE_PORT}${HOSTED_PATH}`;
 
 /** The server's tokens, made up here and repeated in e2e/prepare.mjs: zach's, which may do everything, and the
  *  read-only one, which has no name. Nothing real accepts them. */

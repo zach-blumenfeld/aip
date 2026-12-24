@@ -69,7 +69,7 @@ Routes are hash-based.
 - `#/audit` the server's **audit queries** as lists, with their parameters as filters.
 - `#/server` the console's server, and a bearer token for this tab; on a server with an identity
   provider, who is signed in and their AIP roles in place of the token; on a hosted page, whose token
-  the browser keeps, what it allows, and the way to sign out.
+  the browser keeps (or who signed in at the identity provider), what it allows, and the way to sign out.
 
 ### A server with an identity provider
 
@@ -131,8 +131,28 @@ What differs on a hosted page:
 - **The header says who is signed in and what the token allows**, as the server says (`GET /whoami`:
   the token's name, and its scopes): `zach · may read, record runs and publish`, or `signed in ·
   read only` for the read-only token, which has no name.
-- **On a server with an identity provider** the screen says to use the console on your own machine,
-  signed in with `aip login`: the hosted page cannot sign anyone in there yet (aip#55).
+- **On a server with an identity provider** (aip#55) the sign-in screen has one button. It sends the
+  browser to the identity provider, which signs the person in and sends it back to the page that was
+  asked for: the authorization-code flow with PKCE, as a public client, with the `client_id` the
+  server's `/health` names and the scopes `aip login` uses (`openid profile email offline_access`).
+  The redirect address is the page's own, with no query, no `#...` and no `index.html`
+  (`https://console.example.com/team/console/`); that address is what gets registered at the
+  provider, as a redirect address and a post-logout one, and the page's origin as an allowed web
+  origin, since the page fetches the provider's discovery document and calls its token endpoint from
+  the browser. The page has to be on https (or localhost), or the browser gives it no SHA-256 for
+  the challenge, and the screen says so.
+  - The tab keeps the pass, the token that renews it and the id token in `sessionStorage`
+    (`aip.pass`): a reload stays signed in, a new tab signs in again (the provider does not ask for
+    a password while its own session lasts), and nothing outlives the tab.
+  - The pass is renewed with the renewal token before a call when under 30 seconds of it are left
+    (a quarter of its life, for a pass that lasts under two minutes), and when a call answers 401,
+    which is then sent once more. A renewal the provider refuses returns to the sign-in screen with
+    the reason; a provider that does not answer signs nobody out while the pass lasts.
+  - The header shows the user and their AIP roles (`GET /whoami`), with "sign out": the tab forgets
+    all three and the browser goes to the provider's `end_session_endpoint`, when it has one, and
+    back to the page. That ends the person's session at the provider for that browser.
+  - A sign-in the provider refuses, or one that comes back with a `state` that is not the one the
+    tab sent (the code is then not used), is a sentence on the sign-in screen.
 
 It needs an aip server 0.10.0 or newer, for `GET /whoami` with a token's scopes.
 
@@ -265,8 +285,10 @@ model (Chat Completions) that answers `build_procedure`'s and `edit_procedure`'s
 script, writing a support-inbox procedure and then adding a step to it; an `aip server` on a Relate store
 under `.aip-e2e/`; the console against it; and the console on the first revision's folder. Three more
 are for a server with an identity provider (`access.spec.ts`, the `access` project): a stand-in
-provider (`../tests/provider.py`, which signs passes with a key it makes and approves every sign-in as
-`zach`, a runner of `lending_*`), a second `aip server` whose config names it, and a console against
+provider (`../tests/provider.py`, which signs passes with a key it makes, approves every `aip login` as
+`zach`, a runner of `lending_*`, and has a sign-in page of its own for a browser, where the hosted
+page's specs sign in as `ana`, who also audits `lending_*`, or as `tim`, whose passes last four
+seconds), a second `aip server` whose config names it, and a console against
 that server whose `aip` keeps its sign-in in a config file under `.aip-e2e/`. Two more are
 for the hosted console (`hosted.spec.ts`, the `hosted` project): a third `aip server`, with tokens,
 which asks callers on this machine for one too, and `e2e/static.mjs`, a plain web server over the
@@ -287,7 +309,11 @@ with its filters and the record of a run, drafts, the audit queries, and the lau
 `aip` on the PATH, `aip config`, the loopback guards). The `folder` project runs a folder with no
 server. The `hosted` project opens the hosted page: the sign-in screen with no token, a refused
 one, an accepted one, sign out and a new tab; that Run and the Studio are not offered; and every read
-page, with no call to a launcher.
+page, with no call to a launcher. Then it points the same page at the server with the identity
+provider and signs in through the provider's page: back on the page that was asked for with the user
+and roles in the header, every read page, a new tab, sign out, a pass that runs out and is renewed, a
+pass the server refuses, a renewal the provider refuses, a sign-in the person refuses and one that
+comes back with another `state`.
 
 First time: `npx playwright install chromium`, or skip the download and drive an installed Google
 Chrome with `PLAYWRIGHT_CHANNEL=chrome npm run e2e`.

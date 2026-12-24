@@ -84,7 +84,7 @@ function replaced(file, from, to) {
 }
 
 rmSync(E2E, { recursive: true, force: true });
-for (const dir of ["bin", "store", "home", "work", "work-folder", "access-store", "home-access", "work-access", "hosted-store", "home-hosted", "work-hosted"]) mkdirSync(path.join(E2E, dir), { recursive: true });
+for (const dir of ["bin", "store", "home", "work", "work-folder", "access-store", "home-access", "work-access", "hosted-store", "home-hosted", "work-hosted", "home-runner", "work-runner"]) mkdirSync(path.join(E2E, dir), { recursive: true });
 
 const aip = path.join(E2E, "bin", "aip");
 writeFileSync(aip, `#!/bin/sh\nexec uv run --quiet --project "${repo}" aip "$@"\n`);
@@ -115,6 +115,10 @@ for (const example of ["fixed-policy", "dynamic-policy", "ticket-triage"]) copy(
 for (const name of ["lending_loan_review", "lending_refund", "hr_onboarding"]) {
   replaced(path.join(copy("fixed-policy", "teams", name), "procedure.aip"), "\nProcedure fixed_policy\n", `\nProcedure ${name}\n`);
 }
+
+// A second revision of one of them, for the hosted page's diff (e2e/aip.ts: REVISED_DIR, REVISED_OLD_LINE).
+cpSync(path.join(E2E, "teams", "lending_refund"), path.join(E2E, "teams-v2", "lending_refund"), { recursive: true });
+replaced(path.join(E2E, "teams-v2", "lending_refund", "assets", "policy.md"), "4. Under 300 words.", "4. Under 250 words.");
 
 const issuer = process.env.AIP_E2E_ISSUER, audience = process.env.AIP_E2E_AUDIENCE;
 if (!issuer || !audience) {

@@ -40,7 +40,7 @@ export function App() {
         {folder ? <span className="muted server-link" data-testid="console-target">folder {consoleConfig().folder}</span>
                 : <a className="muted server-link" data-testid="console-target" href={href({ page: "server" })}>{consoleConfig().server}</a>}
         {hosted && <a className="status-tag read-only" data-testid="read-only" href={href({ page: "server" })} title={`${NEEDS_LAUNCHER.replaceAll("`", "")}: this page reads`}>read-only</a>}
-        {!folder && signedIn.access !== null && signedIn.pass !== null && <SignedIn state={signedIn} />}
+        {!folder && signedIn.access !== null && signedIn.pass !== null && <SignedIn state={signedIn} hosted={hosted} />}
         {hosted && signedIn.access === null && token.status === "in" && <SignedInWithToken state={token} />}
       </header>
       <main>
@@ -84,9 +84,21 @@ function NeedsLauncher() {
   );
 }
 
-/** Who is signed in to a server with an identity provider, and their AIP roles as the server reads them. */
-function SignedIn({ state }: { state: SignInState }) {
+/** Who is signed in to a server with an identity provider, and their AIP roles as the server reads them. A hosted
+ *  page signed the person in itself, so it has the way out too; on one's own machine that is `aip logout`. */
+function SignedIn({ state, hosted }: { state: SignInState; hosted: boolean }) {
   const roles = rolesText(state.who);
+  if (hosted) {
+    return (
+      <span className="muted signed-in" data-testid="signed-in">
+        <a href={href({ page: "server" })} title="who the server takes this page's calls to come from, and their AIP roles">
+          <span data-testid="signed-in-user">{state.who?.user ?? "signed in"}</span>
+          {roles && <> · <span data-testid="signed-in-roles">{roles}</span></>}
+        </a>
+        {" "}<button type="button" className="sign-out" data-testid="sign-out" onClick={() => { void signIn().signOut(); }}>sign out</button>
+      </span>
+    );
+  }
   return (
     <a className="muted signed-in" data-testid="signed-in" href={href({ page: "server" })} title="who the server takes this page's calls to come from, and their AIP roles">
       <span data-testid="signed-in-user">{state.who?.user ?? "signed in"}</span>

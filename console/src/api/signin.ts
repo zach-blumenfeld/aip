@@ -5,8 +5,8 @@
 // asks a `PassSource` for the current pass, at start and again whenever a call answers 401, since a pass runs
 // out. The console on one's own machine has one source, the launcher (`GET /console/pass`, which asks `aip login
 // --pass`: the sign-in `aip login` keeps, renewed by the CLI). A hosted page has no launcher behind it (aip#35):
-// its source is `hostedPass` in api/client.ts, which has no pass to give until a browser sign-in is built behind
-// the same two methods.
+// its source is the browser (api/browser.ts), which signs the person in at the provider, keeps the pass for the
+// tab's session and renews it, and so can also say that a pass is about to run out (`stale`) and sign out.
 //
 // Who is signed in and with which AIP roles is asked of the server (`GET /whoami`), not read out of the pass:
 // which field of the pass holds the roles, and what each is mapped to, is the server's configuration.
@@ -21,10 +21,16 @@ export interface PassAnswer { pass: string | null; message?: string }
 
 /** Where the page gets its pass. */
 export interface PassSource {
-  /** The pass a call should carry now, renewed if it was about to run out. Asked at start and after every 401. */
-  current(): Promise<PassAnswer>;
+  /** The pass a call should carry now, renewed if it was about to run out. Asked at start and after every 401
+   *  (`refused`: the server did not accept the one the source gave last). */
+  current(refused?: boolean): Promise<PassAnswer>;
   /** What to tell someone when there is no pass: how to sign in with this source. */
   how: string;
+  /** The pass is about to run out and the source should be asked before the next call. A source that renews on
+   *  its own side (the launcher's `aip`) has none. */
+  stale?(): boolean;
+  /** Forget the sign-in, for a source that keeps it itself. */
+  signOut?(): Promise<unknown>;
 }
 
 /** `GET /whoami`: who the server takes the caller for, with their AIP roles as the server reads them. */
@@ -89,16 +95,26 @@ export class SignIn {
 
   /** Ask the source for the current pass, and the server who it is for. One question at a time: calls that were
    *  refused together wait for the same answer. */
-  renew(): Promise<string | null> {
-    this.renewing ??= this.ask().finally(() => { this.renewing = null; });
+  renew(refused = false): Promise<string | null> {
+    this.renewing ??= this.ask(refused).finally(() => { this.renewing = null; });
     return this.renewing;
   }
 
-  private async ask(): Promise<string | null> {
+  /** The source says the pass is about to run out: ask it (`renew`) before the next call. */
+  stale(): boolean { return this.state.pass !== null && (this.source.stale?.() ?? false); }
+
+  /** Sign out, with a source that keeps the sign-in itself (a hosted page's): nobody is signed in from here on. */
+  async signOut(): Promise<void> {
+    this.set({ pass: null, who: null, problem: null });
+    await this.source.signOut?.();
+  }
+
+  private async ask(refused: boolean): Promise<string | null> {
     let answer: PassAnswer;
-    try { answer = await this.source.current(); } catch (e) { answer = { pass: null, message: e instanceof Error ? e.message : String(e) }; }
+    try { answer = await this.source.current(refused); } catch (e) { answer = { pass: null, message: e instanceof Error ? e.message : String(e) }; }
     if (!answer.pass) {
-      this.set({ pass: null, who: null, problem: answer.message || "not signed in" });
+      // A source with nothing to say (nobody has signed in yet) gives an empty message, and none is shown.
+      this.set({ pass: null, who: null, problem: answer.message ?? "not signed in" });
       return null;
     }
     const changed = answer.pass !== this.state.pass;
@@ -121,7 +137,7 @@ export class SignIn {
       await this.start();
       return this.state.pass;
     }
-    return this.renew();
+    return this.renew(true);
   }
 }
 

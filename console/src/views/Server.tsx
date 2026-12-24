@@ -10,7 +10,8 @@ import { inCode } from "./SignIn";
  *  takes no token: the page shows who is signed in with the `aip` command, and their AIP roles.
  *
  *  On a hosted page (aip#35) the server is the one its `console.json` names, nothing runs, and the token is the one
- *  the person signed in with on the sign-in screen: whose it is, what it allows, and the way out. */
+ *  the person signed in with on the sign-in screen: whose it is, what it allows, and the way out. On a server with
+ *  an identity provider the page signed the person in at the provider itself, and has the way out too. */
 export function Server() {
   const signedIn = useSyncExternalStore(signIn().subscribe, signIn().snapshot);
   const withToken = useSyncExternalStore(tokenSignIn().subscribe, tokenSignIn().snapshot);
@@ -66,13 +67,17 @@ export function Server() {
           <>
             <dt>identity provider</dt>
             <dd><code data-testid="issuer">{signedIn.access.issuer}</code>{" "}
-              <span className="muted small">every call carries a pass it signed; this page asks the <code>aip</code> command on this machine for
-                the one <code>aip login</code> keeps, and the runs it starts are that person's too</span></dd>
+              {config.hosted
+                ? <span className="muted small" data-testid="issuer-note">every call carries a pass it signed; this page signed you in there, and this
+                    tab keeps the pass, renewing it as it runs out, until you sign out or close the tab</span>
+                : <span className="muted small">every call carries a pass it signed; this page asks the <code>aip</code> command on this machine for
+                    the one <code>aip login</code> keeps, and the runs it starts are that person's too</span>}</dd>
             <dt>signed in</dt>
             <dd data-testid="server-signed-in">
               {signedIn.pass === null ? <>nobody: run <code>aip login</code> in a terminal on this machine{" "}
                                           <button type="button" onClick={() => { void signIn().renew(); }}>Try again</button></>
-                : <><code>{signedIn.who?.user ?? "yes"}</code>{signedIn.who?.user_id && <span className="muted small"> (id <code>{signedIn.who.user_id}</code>)</span>}</>}
+                : <><code>{signedIn.who?.user ?? "yes"}</code>{signedIn.who?.user_id && <span className="muted small"> (id <code>{signedIn.who.user_id}</code>)</span>}
+                    {config.hosted && <>{" "}<button type="button" onClick={() => { void signIn().signOut(); }}>Sign out</button></>}</>}
             </dd>
             {signedIn.pass !== null && signedIn.who?.roles && (
               <>

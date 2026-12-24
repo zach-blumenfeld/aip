@@ -1,5 +1,6 @@
 import { consoleConfig, isHosted, launcherPass, wakeServer } from "./console";
-import { SignIn, type PassSource } from "./signin.ts";
+import { BrowserSignIn } from "./browser.ts";
+import { SignIn } from "./signin.ts";
 import { TOKEN_KEY, TokenSignIn } from "./token.ts";
 import type {
   ApiErrorBody, AuditRow, BundleFile, BundleGraph, BundleRow, CatalogEntry, Description, NamedQuery, RunRecord, RunSummary, SearchHit,
@@ -33,20 +34,30 @@ export function tokenSignIn(): TokenSignIn {
   return tokens;
 }
 
-/** Where a hosted page gets its pass for a server with an identity provider: nowhere yet. It has no launcher to
- *  ask, and the browser sign-in that takes this place (aip#55, milestone 7: a `PassSource` that signs the person in
- *  at the provider and keeps the pass) is not built, so the sign-in screen says what works today. */
-const hostedPass = (server: string): PassSource => {
-  const how = `start the console on your own machine, where \`aip login\` signs you in: \`npx aip-console --server ${server}\``;
-  return { how, current: async () => ({ pass: null, message: "this page cannot sign in through an identity provider yet" }) };
-};
+let browser: BrowserSignIn | null = null;
+
+/** Where a hosted page gets its pass for a server with an identity provider (api/browser.ts): it has no launcher
+ *  to ask, so it signs the person in at the provider itself and keeps the pass for this tab's session. The sign-in
+ *  screen's button starts it (`begin`). Nothing asks it on one's own machine. */
+export function browserSignIn(): BrowserSignIn {
+  browser ??= new BrowserSignIn({
+    server: serverUrl(), access: () => signIn().snapshot().access, kept: sessionStorage,
+    tab: {
+      address: () => window.location.href,
+      leave: (url) => window.location.assign(url),
+      settle: (url) => window.history.replaceState(null, "", url),
+    },
+  });
+  return browser;
+}
 
 let signedIn: SignIn | null = null;
 
 /** The page's sign-in to a server with an identity provider (api/signin.ts): the pass its calls carry, asked of
- *  the launcher. On an open server or one with tokens it holds nothing and the token above is what is sent. */
+ *  the launcher, or on a hosted page of the browser's own sign-in. On an open server or one with tokens it holds
+ *  nothing and the token above is what is sent. */
 export function signIn(): SignIn {
-  signedIn ??= new SignIn(serverUrl(), isHosted() ? hostedPass(serverUrl()) : launcherPass);
+  signedIn ??= new SignIn(serverUrl(), isHosted() ? browserSignIn() : launcherPass);
   return signedIn;
 }
 
@@ -72,11 +83,12 @@ export function describe(e: unknown): string {
  *  the envelope (a hosted page sends the token the person signed in with). A local server stops when idle (aip docs/server-design.md, The local server), so a request
  *  nothing answers asks the console's process to wake it and is sent once more. A call answered 401 asks the
  *  sign-in for the current pass (a pass runs out, and `aip login` may have been run since) and is sent once more
- *  with it. */
+ *  with it. A hosted page's pass that is about to run out is renewed before the call. */
 async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body) headers.set("Content-Type", "application/json");
+  if (signIn().stale()) await signIn().renew();
   const pass = signIn().snapshot().pass;
   const bearer = pass ?? token();
   if (bearer) headers.set("Authorization", `Bearer ${bearer}`);

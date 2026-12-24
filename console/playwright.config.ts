@@ -2,8 +2,8 @@ import { defineConfig } from "@playwright/test";
 import {
   ACCESS_AIP_PORT, ACCESS_CLI_ENV, ACCESS_CONSOLE_PORT, ACCESS_SERVER, ACCESS_SERVER_CONFIG, ACCESS_STORE, ACCESS_WORKDIR, AGENT_MODEL,
   AGENT_MODEL_PORT, AIP_PORT, AIP_REPO, AUDIENCE, CLI_ENV, CONSOLE_PORT, FIRST_REVISION_DIR, FOLDER_PORT, FOLDER_WORKDIR, HOSTED_AIP_PORT,
-  HOSTED_CONSOLE_PORT, HOSTED_DIR, HOSTED_PATH, HOSTED_SERVER, HOSTED_SERVER_CONFIG, HOSTED_STORE, ISSUER, MODEL, MODEL_PORT, PROVIDER_PORT,
-  PUBLISHER, RUNNER, RUNNER_ROLES, SERVER, STORE, WORKDIR,
+  HOSTED_CONSOLE_PORT, HOSTED_DIR, HOSTED_PAGE, HOSTED_PATH, HOSTED_SERVER, HOSTED_SERVER_CONFIG, HOSTED_STORE, ISSUER, MODEL, MODEL_PORT,
+  PROVIDER_PORT, PUBLISHER, READER, READER_ROLES, RUNNER, RUNNER_ROLES, SERVER, SHORT, SHORT_LIFETIME, SHORT_ROLES, STORE, WORKDIR,
 } from "./e2e/aip";
 
 // Ten processes, started in order:
@@ -19,7 +19,8 @@ import {
 //      that server, whose `aip` has a config file of its own for `aip login` to keep the sign-in in (aip#55)
 //   6. a third `aip server`, with tokens, which asks loopback callers for one too, and the hosted, read-only console
 //      (aip#35): the folder `aip-console --static` writes from the page (2) built, served by a plain web server
-//      (e2e/static.mjs) under a path of its own, with no launcher behind it
+//      (e2e/static.mjs) under a path of its own, with no launcher behind it. hosted.spec.ts also points that page
+//      at the server of (5), where it signs in through the provider's own sign-in page (aip#55)
 // Global setup then publishes the procedures. The `console` project runs every spec but folder.spec.ts,
 // access.spec.ts and hosted.spec.ts against (3); the `folder` project runs folder.spec.ts against (4); the `access`
 // project runs access.spec.ts against (5); the `hosted` project runs hosted.spec.ts against (6).
@@ -85,9 +86,13 @@ export default defineConfig({
       stdout: "pipe",
     },
     {
-      // Every device code is approved as the runner, so `aip login` in a spec signs in at once.
+      // Every device code is approved as the runner, so `aip login` in a spec signs in at once. The hosted page signs
+      // in through the provider's page instead, which sends the browser back to the page's address and nowhere else:
+      // as the reader, or as someone whose passes run out in seconds.
       command: `uv run --project "${AIP_REPO}" python "${AIP_REPO}/tests/provider.py" --port ${PROVIDER_PORT} --audience ${AUDIENCE} ` +
-        `--user "${RUNNER}=${RUNNER_ROLES.join(",")}" --client "${PUBLISHER.id}:${PUBLISHER.secret}=${PUBLISHER.roles.join(",")}" --approve ${RUNNER}`,
+        `--user "${RUNNER}=${RUNNER_ROLES.join(",")}" --client "${PUBLISHER.id}:${PUBLISHER.secret}=${PUBLISHER.roles.join(",")}" --approve ${RUNNER} ` +
+        `--user "${READER}=${READER_ROLES.join(",")}" --user "${SHORT}=${SHORT_ROLES.join(",")}" --lifetime-of ${SHORT}=${SHORT_LIFETIME} ` +
+        `--redirect ${HOSTED_PAGE}`,
       url: `${ISSUER}/.well-known/openid-configuration`,
       reuseExistingServer: false,
       stdout: "pipe",

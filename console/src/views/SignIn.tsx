@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { serverUrl, signIn, tokenSignIn } from "../api/client";
+import { browserSignIn, serverUrl, signIn, tokenSignIn } from "../api/client";
 import type { SignInState } from "../api/signin.ts";
 
 /** A sentence with its `commands` as code. */
@@ -9,7 +9,8 @@ export function inCode(sentence: string): ReactNode {
 
 /** The hosted console's sign-in screen (aip#35): what the page opens on when its server wants to know who is
  *  calling and does not yet, in place of every page. How the person signs in is the server's choice: a server
- *  with tokens takes one here; a server with an identity provider signs people in itself (`ProviderSignIn`). */
+ *  with tokens takes one here; a server with an identity provider sends the person to the provider and back
+ *  (`ProviderSignIn`). */
 export function SignInScreen() {
   const provider = useSyncExternalStore(signIn().subscribe, signIn().snapshot);
   return (
@@ -50,19 +51,31 @@ function TokenSignInForm() {
   );
 }
 
-/** A server with an identity provider. The page cannot sign anyone in there yet, so this says what does: the
- *  console on one's own machine, signed in with the `aip` command. The browser sign-in (aip#55, milestone 7)
- *  takes the place of the sentence and its note: a "Sign in" button here that starts it, and a `PassSource` for
- *  `signIn()` (api/client.ts, `hostedPass`) that hands the page the pass it ends with. */
+/** A server with an identity provider (aip#55): the button sends the browser to the provider, which signs the
+ *  person in and sends it back to the page that was asked for (api/browser.ts). A sign-in that came back with no
+ *  pass (refused, or not the one this page started) says why, here; so does a browser that cannot be sent. */
 function ProviderSignIn({ state }: { state: SignInState }) {
+  const [leaving, setLeaving] = useState(false);
+  const [cannot, setCannot] = useState<string | null>(null);
+  const start = async () => {
+    setLeaving(true);
+    setCannot(null);
+    try { await browserSignIn().begin(); }
+    catch (e) { setCannot(e instanceof Error ? e.message : String(e)); setLeaving(false); }
+  };
+  const problem = cannot ?? state.problem;
   return (
     <div data-testid="sign-in-provider">
       <p>
         <code data-testid="sign-in-server">{serverUrl()}</code> uses an identity provider (<code>{state.access?.issuer}</code>), so every
         call needs to come from someone it has signed in.
       </p>
-      <p data-testid="sign-in-how">To sign in, {inCode(signIn().how)}.</p>
-      {state.problem && <p className="muted small" data-testid="sign-in-problem">{inCode(state.problem)}</p>}
+      {problem && <p className="error" role="alert" data-testid="sign-in-problem">{inCode(problem)}</p>}
+      <div className="actions"><button type="button" data-testid="sign-in-start" disabled={leaving} autoFocus onClick={() => { void start(); }}>Sign in</button></div>
+      <p className="muted small" data-testid="sign-in-how">
+        Signing in takes you to the identity provider and brings you back to this page. This tab keeps the sign-in until you sign out
+        or close it; a new tab signs in again, and the identity provider does not ask for your password while it still knows you.
+      </p>
     </div>
   );
 }

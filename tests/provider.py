@@ -24,11 +24,30 @@ Over HTTP it also signs callers in, the three ways a client of AIP uses (`aip.cl
     POST /token    grant_type=...              a pass for an approved device code, for a renewal (refresh) token,
                                                or for a service account's id and secret (client credentials)
 
+And in a browser, the way a page signs someone in (the authorization-code flow with PKCE; the
+console's hosted page, aip#55):
+
+    GET  /authorize  response_type=code, client_id, redirect_uri, state, code_challenge, code_challenge_method=S256
+                                               a small sign-in page: a button per user, a box for a name, and a way to refuse
+    POST /authorize  the same, and user or deny  the person's choice: a redirect back to `redirect_uri` with `code` and
+                                               `state`, or with `error=access_denied`
+    POST /token      grant_type=authorization_code, code, redirect_uri, client_id, code_verifier
+                                               a pass, a renewal token and an id token for the code, once, when the
+                                               verifier is the one the challenge was made from
+    GET  /logout     post_logout_redirect_uri, id_token_hint, state
+                                               signs the person out (their renewal tokens are refused from then on) and
+                                               redirects back
+
+`redirects` lists the addresses a page may ask to be sent back to, exactly as it sends them (a
+provider's "redirect URIs"); any other is refused on a page of the provider's own, with no
+redirect. The discovery document, the keys and `/token` answer a page on any origin (CORS), as
+a real provider does for the origins registered with it.
+
 `users` maps a name to the roles their passes carry, `clients` a service account's id to its
 secret and roles (`add_client`). A test stands for the person with `approve(user)` (the pending
 code, or `user_code=`), or sets `auto_approve = user` so every code is approved as it is made;
 `deny()` refuses one. `lifetime` is how long a pass issued at `/token` lasts, in seconds (short,
-or negative, for a pass that has run out); `revoke(user)` makes the provider refuse that user's
+or negative, for a pass that has run out), and `lifetimes` gives one user another; `revoke(user)` makes the provider refuse that user's
 renewal tokens from then on, as when an administrator signs them out. `grants` lists every
 grant `/token` was asked for, in order.
 
@@ -36,7 +55,8 @@ As a process, for a server and a client that are processes too (the console's en
 
     uv run python tests/provider.py --port 9455 --audience aip \
         --user zach=aip:run:lending_*,aip:audit:lending_* --user ana=aip:publish \
-        --client robot:its-secret=aip:run:* --approve zach --lifetime 300
+        --client robot:its-secret=aip:run:* --approve zach --lifetime 300 \
+        --redirect http://localhost:5177/team/console/ --lifetime-of ana=4
 
 It prints `issuer http://127.0.0.1:9455` and serves until it is stopped. `--approve` signs every
 device code in as that user; without it, a code waits for `POST /approve`.
@@ -45,6 +65,8 @@ device code in as that user; without it, a code waits for `POST /approve`.
 from __future__ import annotations
 
 import base64
+import hashlib
+import html
 import json
 import secrets
 import threading
@@ -52,7 +74,7 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -65,6 +87,7 @@ ISSUER = "https://id.test/realms/aip"
 AUDIENCE = "aip"
 KEYS_PATH = "/keys"
 DEVICE_PATH, TOKEN_PATH, APPROVE_PATH = "/device", "/token", "/approve"
+AUTHORIZE_PATH, LOGOUT_PATH = "/authorize", "/logout"
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 
 
@@ -74,6 +97,19 @@ class Refused(Exception):
     def __init__(self, error: str, description: str = "", status: int = 400):
         super().__init__(description or error)
         self.error, self.description, self.status = error, description or error, status
+
+
+class Redirect(Exception):
+    """A reply that sends the browser on: 302 to `location`."""
+
+    def __init__(self, location: str):
+        super().__init__(location)
+        self.location = location
+
+
+def challenge_of(verifier: str) -> str:
+    """The PKCE challenge (S256) of a verifier: the base64url of its SHA-256, unpadded."""
+    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
 
 
 class Key:
@@ -102,6 +138,10 @@ class Provider:
         self.devices: dict[str, JSON] = {}           # device code -> {"user_code", "user" (None: pending), "denied"}
         self.renewals: dict[str, str] = {}           # renewal token -> the user it renews
         self.grants: list[str] = []                  # every grant `/token` was asked for, in order
+        self.lifetimes: dict[str, float] = {}        # a user whose passes last another time than `lifetime`
+        self.redirects: list[str] = []               # the addresses a page may ask to be sent back to, exactly
+        self.codes: dict[str, JSON] = {}             # authorization code -> {"user", "challenge", "redirect_uri"}
+        self.signed_out: list[str] = []              # every user `/logout` signed out, in order
 
     # ------------------------------------------------------------ the server's side
 
@@ -119,7 +159,8 @@ class Provider:
     def discovery(self) -> JSON:
         at = self.issuer.rstrip("/")
         return {"issuer": self.issuer, "jwks_uri": at + KEYS_PATH, "device_authorization_endpoint": at + DEVICE_PATH,
-                "token_endpoint": at + TOKEN_PATH}
+                "token_endpoint": at + TOKEN_PATH, "authorization_endpoint": at + AUTHORIZE_PATH,
+                "end_session_endpoint": at + LOGOUT_PATH, "code_challenge_methods_supported": ["S256"]}
 
     def keys(self) -> JSON:
         return {"keys": [key.public for key in self.published]}
@@ -220,6 +261,19 @@ class Provider:
                 raise Refused("authorization_pending", "nobody has entered the code yet")
             del self.devices[form["device_code"]]
             return self._issued(device["user"])
+        if grant == "authorization_code":
+            held = self.codes.pop(form.get("code") or "", None)                # a code is used once
+            if held is None:
+                raise Refused("invalid_grant", "the code is not one of this provider's, or it has been used")
+            if form.get("client_id") != self.audience:
+                raise Refused("invalid_client", f"no application {form.get('client_id')!r} is registered here", 401)
+            if form.get("redirect_uri") != held["redirect_uri"]:
+                raise Refused("invalid_grant", "redirect_uri is not the one the code was issued for")
+            if challenge_of(form.get("code_verifier") or "") != held["challenge"]:
+                raise Refused("invalid_grant", "code_verifier is not the one the sign-in was started with")
+            user = held["user"]
+            return {**self._issued(user), "id_token": self.sign(user, audience=str(form["client_id"]),
+                                                                expires_in=max(self.lifetimes.get(user, self.lifetime), 300))}
         if grant == "refresh_token":
             user = self.renewals.pop(form.get("refresh_token") or "", None)     # a renewal token is used once
             if user is None:
@@ -239,8 +293,82 @@ class Provider:
         """A pass for a person, and a new token to renew it with."""
         renewal = secrets.token_urlsafe(24)
         self.renewals[renewal] = user
-        return {"access_token": self.sign(user, self.users.get(user, []), expires_in=self.lifetime), "token_type": "Bearer",
-                "expires_in": int(self.lifetime), "refresh_token": renewal}
+        lifetime = self.lifetimes.get(user, self.lifetime)
+        return {"access_token": self.sign(user, self.users.get(user, []), expires_in=lifetime), "token_type": "Bearer",
+                "expires_in": int(lifetime), "refresh_token": renewal}
+
+    # ------------------------------------------------------------ signing in, in a browser
+
+    def _asked(self, query: JSON) -> JSON:
+        """What a page asked `/authorize` for, checked. A wrong application or an address that is not registered is
+        said on the provider's own page (`Refused`): nothing is sent to an address the provider does not know.
+        Anything else wrong goes back to the page as an error (`Redirect`)."""
+        if query.get("client_id") != self.audience:
+            raise Refused("invalid_client", f"no application {query.get('client_id')!r} is registered here")
+        back = query.get("redirect_uri") or ""
+        if back not in self.redirects:
+            raise Refused("invalid_request", f"the redirect address {back!r} is not registered for the application "
+                          f"{self.audience!r}: this provider knows {', '.join(self.redirects) or 'none'}")
+        if query.get("response_type") != "code":
+            raise Redirect(self._back(query, error="unsupported_response_type", error_description="response_type must be code"))
+        if not query.get("code_challenge") or query.get("code_challenge_method") != "S256":
+            raise Redirect(self._back(query, error="invalid_request",
+                                      error_description="a code_challenge with code_challenge_method=S256 is required"))
+        return {name: str(query.get(name) or "") for name in
+                ("response_type", "client_id", "redirect_uri", "state", "scope", "code_challenge", "code_challenge_method")}
+
+    @staticmethod
+    def _back(query: JSON, **answer: str) -> str:
+        """The page's address with the provider's answer, and the `state` the page sent, in its query."""
+        if query.get("state"):
+            answer["state"] = str(query["state"])
+        back = str(query["redirect_uri"])
+        return back + ("&" if urlsplit(back).query else "?") + urlencode(answer)
+
+    def authorize_page(self, query: JSON, problem: str = "") -> str:
+        """`GET /authorize`: the sign-in page, a form that posts the person's choice with what the page asked for."""
+        asked = self._asked(query)
+        hidden = "".join(f'<input type="hidden" name="{html.escape(name)}" value="{html.escape(value)}">' for name, value in asked.items())
+        users = "".join(f'<button type="submit" name="user" value="{html.escape(user)}">{html.escape(user)}</button> ' for user in sorted(self.users))
+        said = f'<p role="alert">{html.escape(problem)}</p>' if problem else ""
+        return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign in (stand-in identity provider)</title></head>'
+                f'<body><h1>Sign in</h1><p>The stand-in identity provider of the aip test suite, at <code>{html.escape(self.issuer)}</code>. '
+                f'<code>{html.escape(asked["redirect_uri"])}</code> asks who you are.</p>{said}'
+                f'<form method="post" action="{AUTHORIZE_PATH}">{hidden}<p>{users}</p>'
+                f'<p><label>or a name <input name="name" autocomplete="off"></label> <button type="submit">Sign in</button></p>'
+                f'<p><button type="submit" name="deny" value="yes">Refuse</button></p></form></body></html>')
+
+    def authorize(self, form: JSON) -> str:
+        """`POST /authorize`: the person's choice. The address to send the browser back to, with a code for the user
+        chosen (a button's `user`, or the `name` typed) or with `error=access_denied`. A name the provider does not
+        know is `Refused`: the page is shown again with the sentence."""
+        asked = self._asked(form)
+        if form.get("deny"):
+            return self._back(asked, error="access_denied", error_description="the person refused the sign-in")
+        user = str(form.get("user") or form.get("name") or "").strip()
+        if user not in self.users:
+            raise Refused("access_denied", f"no user {user!r} here: this provider knows {', '.join(sorted(self.users)) or 'none'}")
+        code = secrets.token_urlsafe(24)
+        self.codes[code] = {"user": user, "challenge": asked["code_challenge"], "redirect_uri": asked["redirect_uri"]}
+        return self._back(asked, code=code)
+
+    def logout(self, query: JSON) -> str | None:
+        """`GET /logout`: sign out whoever the `id_token_hint` names (their renewal tokens are refused from then on).
+        The address to send the browser back to, when it is a registered one; else None, and the provider says so
+        on a page of its own."""
+        hint = query.get("id_token_hint")
+        if hint:
+            try:
+                user = jwt.decode(hint, options={"verify_signature": False}).get("preferred_username")
+            except jwt.PyJWTError:
+                user = None
+            if user:
+                self.signed_out.append(user)
+                self.revoke(user)
+        back = query.get("post_logout_redirect_uri")
+        if not back or back not in self.redirects:
+            return None
+        return self._back({"redirect_uri": back, "state": query.get("state")}) if query.get("state") else back
 
     # ---------------------------------------------------------------- over HTTP
 
@@ -251,10 +379,48 @@ class Provider:
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:                # noqa: N802
+                at = urlsplit(self.path)
+                query = {name: values[0] for name, values in parse_qs(at.query).items()}
+                if at.path == AUTHORIZE_PATH:
+                    return self.signing_in(lambda: self.page(200, provider.authorize_page(query)))
+                if at.path == LOGOUT_PATH:
+                    back = provider.logout(query)
+                    return self.redirect(back) if back else self.page(200, "<!doctype html><title>Signed out</title><p>Signed out.</p>")
                 try:
                     self.reply(200, provider.fetch(provider.issuer.rstrip("/") + self.path))
                 except Exception as exc:
                     self.reply(404, {"error": str(exc)})
+
+            def do_OPTIONS(self) -> None:            # noqa: N802
+                self.send_response(204)              # a page's preflight: any origin may ask
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", self.headers.get("Access-Control-Request-Headers") or "*")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def signing_in(self, answer: Any) -> None:
+                """The sign-in page's replies: a redirect back to the page, or what is wrong on the provider's own."""
+                try:
+                    answer()
+                except Redirect as to:
+                    self.redirect(to.location)
+                except Refused as exc:
+                    self.page(400, f"<!doctype html><title>Sign in</title><h1>Sign in</h1><p role=\"alert\">{html.escape(exc.description)}</p>")
+
+            def page(self, status: int, text: str) -> None:
+                body = text.encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def redirect(self, location: str) -> None:
+                self.send_response(302)
+                self.send_header("Location", location)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
 
             def do_POST(self) -> None:               # noqa: N802
                 sent = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
@@ -263,6 +429,15 @@ class Provider:
                 if (self.headers.get("Authorization") or "").startswith("Basic "):
                     name, _, secret = base64.b64decode(self.headers["Authorization"][6:]).decode().partition(":")
                     basic = (name, secret)
+                if self.path == AUTHORIZE_PATH:
+                    def chosen() -> None:
+                        try:
+                            self.redirect(provider.authorize(form))
+                        except Refused as exc:
+                            if exc.error != "access_denied":
+                                raise
+                            self.page(200, provider.authorize_page(form, exc.description))
+                    return self.signing_in(chosen)
                 try:
                     if self.path == DEVICE_PATH:
                         self.reply(200, provider.device(form))
@@ -280,6 +455,7 @@ class Provider:
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
+                self.send_header("Access-Control-Allow-Origin", "*")       # a page on any origin may read it
                 self.end_headers()
                 self.wfile.write(body)
 
@@ -314,6 +490,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--approve", default=None, metavar="NAME", help="sign every device code in as this user; without it "
                         "a code waits for POST /approve (user_code, user)")
     parser.add_argument("--lifetime", type=float, default=300, metavar="SECONDS", help="how long a pass lasts (default 300)")
+    parser.add_argument("--lifetime-of", action="append", default=[], metavar="NAME=SECONDS",
+                        help="a user whose passes last another time; may be given more than once")
+    parser.add_argument("--redirect", action="append", default=[], metavar="ADDRESS",
+                        help="an address a page may ask to be sent back to after a browser sign-in (GET /authorize), "
+                        "exactly as the page sends it; may be given more than once")
     args = parser.parse_args(argv)
     provider = Provider(audience=args.audience)
     for given in args.user:
@@ -323,7 +504,10 @@ def main(argv: list[str] | None = None) -> int:
         account, _, roles = given.partition("=")
         client_id, _, secret = account.partition(":")
         provider.add_client(client_id, secret, [role for role in roles.split(",") if role])
-    provider.auto_approve, provider.lifetime = args.approve, args.lifetime
+    for given in args.lifetime_of:
+        name, _, seconds = given.partition("=")
+        provider.lifetimes[name] = float(seconds)
+    provider.auto_approve, provider.lifetime, provider.redirects = args.approve, args.lifetime, list(args.redirect)
     print(f"issuer {provider.serve(args.port)}", flush=True)
     try:
         threading.Event().wait()
@@ -334,7 +518,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-__all__ = ["AUDIENCE", "ISSUER", "Key", "Provider", "Refused"]
+__all__ = ["AUDIENCE", "ISSUER", "Key", "Provider", "Redirect", "Refused", "challenge_of"]
 
 
 if __name__ == "__main__":
