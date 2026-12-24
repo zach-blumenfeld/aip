@@ -56,7 +56,9 @@ On Windows, download `relate-windows-amd64.exe` from the
 aip server --local --stop        # the on-demand local server; Ctrl-C a server you started yourself
 ```
 
-**3. Serve the store over Bolt.** Pick a password; it is the one Browser and the server both use.
+**3. Serve the store over Bolt.** The user and the password are yours to choose here, in
+`--auth <user>:<password>`: nothing issues them. The user is `neo4j` below; pick a password, and
+it is the one Browser and the server both use.
 
 ```bash
 relate serve --database ~/.local/share/aip/server/store.rl --bolt 7687 --auth neo4j:<password>
@@ -117,17 +119,30 @@ served as above. The easiest to host is [Neo4j Aura](https://console.neo4j.io), 
 fully managed: no machine to run, backups included.
 
 **1. Create the database.** In the [Aura console](https://console.neo4j.io), create an instance
-and download its credentials file when it is offered: the password is shown once. You need three
-values from it: the URI (`neo4j+s://xxxxxxxx.databases.neo4j.io`), the user (`neo4j`) and the
-password.
+and download its credentials file when it is offered: Aura makes the user and the password, and
+shows the password only then. The file is a few lines of text, named
+`Neo4j-xxxxxxxx-Created-<date>.txt`, and holds the three values you need:
 
-**2. Connect a server to it.**
+```
+NEO4J_URI=neo4j+s://xxxxxxxx.databases.neo4j.io
+NEO4J_USERNAME=neo4j
+NEO4J_PASSWORD=<password>
+```
+
+**2. Connect a server to it.** The file's names are the ones `aip server` reads, so the file can
+be handed over as it is:
+
+```bash
+aip server --backend neo4j --env-file Neo4j-xxxxxxxx-Created-<date>.txt
+aip config server http://127.0.0.1:8000
+aip list        # the four procedures aip ships, published on the store's first start
+```
+
+Or give the three values yourself:
 
 ```bash
 export NEO4J_PASSWORD=<password>
 aip server --backend neo4j --uri neo4j+s://xxxxxxxx.databases.neo4j.io --user neo4j
-aip config server http://127.0.0.1:8000
-aip list        # the four procedures aip ships, published on the store's first start
 ```
 
 To keep the settings instead of typing them, `aip server --init` writes
