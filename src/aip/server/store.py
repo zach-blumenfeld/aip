@@ -11,7 +11,7 @@ and a bundle in an `.rl` are the same nodes and edges), and beside it the server
 
     (:Name {name, pinned})-[:HAS_REVISION]->(:Revision {id, name, revision, number, bundle_id, published_at, retired})
     (:Revision)-[:OF]->(:Bundle {bundle_id, name, description, stored_at, draft, described})-[:HOLDS]->(:Procedure)
-    (:Run {run_id, bundle_id, name, revision, draft, status, agent, session, user, started, finished, ...})-[:OF]->(:Bundle)
+    (:Run {run_id, bundle_id, name, revision, draft, status, agent, session, user, user_id, started, finished, ...})-[:OF]->(:Bundle)
     (:Run)-[:HAS_ENTRY]->(:Entry {run_id, seq, step, kind, pass, at, seconds, ...})-[:THEN]->(:Entry)
     (:Entry)-[:AT]->(:Step | :Loop)                      the node of the bundle's graph the entry ran
     (:Entry)-[:GAVE]->(:Answer {name, value, confidence, source, ...})-[:ANSWERS]->(:Question | :Aggregation)
@@ -28,7 +28,9 @@ new or changed are written), and one `Answer` per answer an entry produced. Each
 the fields an audit asks about as properties (who, when, how long, where a route went and
 whether its check fired, why a loop exited) and the entry itself as JSON, so `run(run_id)`
 returns the record as it was posted. Two fields are the server's to say, whatever the client
-claimed: `user`, the name of the token the run was posted with, and `draft`, whether the bundle
+claimed: `user`, the name of the token the run was posted with (on a server with an identity
+provider, the name in the caller's pass, with `user_id`, the pass's `sub`, beside it: the name
+can change, the id does not), and `draft`, whether the bundle
 the run ran has a revision, with the `revision` it is published as (a folder whose bundle is
 published is a run of that revision; a bundle with none is a draft whatever the client said).
 
@@ -262,11 +264,12 @@ RUN_FILTER = """
 MATCH (r:Run)
 WHERE ($name IS NULL OR r.name = $name) AND ($status IS NULL OR r.status = $status)
   AND ($agent IS NULL OR r.agent = $agent) AND ($session IS NULL OR r.session = $session)
-  AND ($user IS NULL OR r.user = $user) AND ($draft IS NULL OR r.draft = $draft)
+  AND ($user IS NULL OR r.user = $user OR r.user_id = $user) AND ($draft IS NULL OR r.draft = $draft)
 """
 LIST_RUNS = RUN_FILTER + """
 RETURN r.run_id AS run_id, r.name AS name, r.revision AS revision, r.bundle_id AS bundle_id, r.status AS status, r.draft AS draft,
-       r.agent AS agent, r.agent_version AS agent_version, r.session AS session, r.user AS user, r.started AS started,
+       r.agent AS agent, r.agent_version AS agent_version, r.session AS session, r.user AS user, r.user_id AS user_id,
+       r.started AS started,
        r.finished AS finished,
        r.created AS created, r.updated AS updated, r.entries AS entries, r.json AS json
 ORDER BY coalesce(started, created, updated) DESC, run_id
@@ -321,7 +324,7 @@ def run_properties(run: JSON) -> JSON:
         "run_id": run["run_id"], "bundle_id": run["bundle_id"], "name": run.get("name"), "revision": run.get("revision"),
         "draft": bool(run.get("draft")), "status": run.get("status"),
         "agent": identity.get("agent"), "agent_version": identity.get("agent_version"), "session": identity.get("session"),
-        "user": identity.get("user"), "started": run.get("started"), "finished": run.get("finished"), "created": run.get("created"),
+        "user": identity.get("user"), "user_id": identity.get("user_id"), "started": run.get("started"), "finished": run.get("finished"), "created": run.get("created"),
         "updated": run.get("updated") or utc_now(), "position": _scalar(run.get("position")), "batch": run.get("batch"),
         "entries": len(run.get("history") or []),
         "paused_at": pause.get("step"), "paused_since": pause.get("since"), "tasks": len(pause.get("tasks") or []) or None,
@@ -599,14 +602,15 @@ class Store:
 
     # ------------------------------------------------------------------- runs
 
-    def record(self, run: JSON, user: str | None = None, settle: bool = True) -> JSON:
+    def record(self, run: JSON, user: str | None = None, settle: bool = True, user_id: str | None = None) -> JSON:
         """Upsert a run by `run_id` where it stopped. The bundle must be held (`UnknownBundle`
-        otherwise); `user` is who the server says posted it, whatever the run claims. `draft`
+        otherwise); `user` is who the server says posted it, whatever the run claims, and `user_id`
+        the id of theirs that never changes, which only a server with an identity provider has. `draft`
         and `revision` are the store's to say too: a run is a draft's when its bundle has no
         revision, and otherwise it is a run of the revision the bundle is published as, whether
         the client ran it by name or from a folder. `settle=False` keeps both as the run has
         them (an export copies records, it does not judge them).
-        `{"run_id", "user", "draft", "revision"}`."""
+        `{"run_id", "user", "draft", "revision"}`, and `user_id` when there is one."""
         run_id, bundle_id = run.get("run_id"), run.get("bundle_id")
         if not isinstance(run_id, str) or not RUN_ID.fullmatch(run_id):
             raise InvalidRun(f"a run is posted with its run_id (4 to 64 letters, digits, - or _), not {run_id!r}")
@@ -615,7 +619,8 @@ class Store:
         history = run.get("history") or []
         if not isinstance(history, list) or not all(isinstance(e, dict) for e in history):
             raise InvalidRun("a run's history is a list of entries")
-        run = {**run, "identity": {**(run.get("identity") or {}), "user": user}}
+        identity = {k: v for k, v in (run.get("identity") or {}).items() if k != "user_id"}
+        run = {**run, "identity": {**identity, "user": user, **({"user_id": user_id} if user_id else {})}}
         entries = [entry_properties(run_id, bundle_id, seq, entry) for seq, entry in enumerate(history)]
 
         def tx_fn(tx: Tx) -> JSON:
@@ -626,7 +631,8 @@ class Store:
                 published = tx.run(REVISION_OF, bundle=bundle_id)
                 run["draft"] = not published
                 run["revision"] = published[0]["revision"] if published else None
-            reply = {"run_id": run_id, "user": user, "draft": bool(run.get("draft")), "revision": run.get("revision")}
+            reply = {"run_id": run_id, "user": user, "draft": bool(run.get("draft")), "revision": run.get("revision"),
+                     **({"user_id": user_id} if user_id else {})}
             tx.run(UPSERT_RUN, run_id=run_id, props=run_properties(run))
             tx.run(LINK_RUN, run_id=run_id, bundle=bundle_id)
             have = {row["seq"]: row["sha"] for row in tx.run(ENTRY_HASHES, run_id=run_id)}
@@ -671,6 +677,7 @@ class Store:
         return [{"run_id": r["run_id"], "name": r["name"], "revision": r["revision"], "bundle_id": r["bundle_id"], "status": r["status"],
                  "draft": bool(r["draft"]),
                  "identity": {"agent": r["agent"], "session": r["session"], "user": r["user"],
+                              **({"user_id": r["user_id"]} if r.get("user_id") else {}),
                               **({"agent_version": r["agent_version"]} if r.get("agent_version") else {})},
                  "started": r["started"], "finished": r["finished"], "created": r["created"], "updated": r["updated"],
                  "entries": r["entries"], "result": json.loads(r["json"]).get("result")} for r in rows]
@@ -702,7 +709,8 @@ class Store:
                 target.adopt(bundle_id, self.bundle_graph(bundle_id), held, self.graph.read(REVISIONS_OF, bundle=bundle_id))
             for row in found:
                 run = self.run(row["run_id"])
-                target.record(run, user=(run.get("identity") or {}).get("user"), settle=False)
+                identity = run.get("identity") or {}
+                target.record(run, user=identity.get("user"), settle=False, user_id=identity.get("user_id"))
         return {"runs": len(found), "bundles": len(bundle_ids), "procedures": len(names)}
 
     def adopt(self, bundle_id: str, graph: BundleGraph, row: JSON, revisions: list[JSON]) -> None:

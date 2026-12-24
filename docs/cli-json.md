@@ -583,7 +583,7 @@ there), `scripts` (false for a trial, which executes no script and is not record
 | `status` | `paused`, `done` or `failed` |
 | `position` | the node about to run, `step:<name>` or `loop:<name>`: the step a paused run waits at or a failed one stopped at; `null` once done |
 | `started`, `finished` | when the run began, and when it last reached `done` or `failed` (`null` while paused) |
-| `identity` | `agent`, `session`, `user`: who started it; and `agent_version` when the agent gave one (`aip mcp` records the MCP client's own version). Runs are filtered by `agent` alone |
+| `identity` | `agent`, `session`, `user`: who started it; `agent_version` when the agent gave one (`aip mcp` records the MCP client's own version; runs are filtered by `agent` alone); and `user_id` when the run is recorded on a server with an identity provider: the id of the user that stays the same when their name changes, which `--user` matches as well |
 | `state` | the procedure's keys as they stand |
 | `loops` | the runtime's loop keys while the run is under way (`index`, `iterations` and each loop's own key, `docs/language/spec.md` 2.6). They are never in `state`, and a run that is over (done, or failed at a cap) has none |
 | `history` | one entry per step run, below |

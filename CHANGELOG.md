@@ -13,6 +13,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **A server can take its callers from an identity provider** ([#55](https://github.com/zach-blumenfeld/aip/issues/55)). `[access]` in the server's config names one that speaks OpenID Connect (Keycloak, authentik, Entra, Okta): `issuer`, its address, and `audience`, what a pass must be issued for. Every call then carries a pass the provider signed, and the server checks its signature, issuer, audience and expiry with the provider's public keys, which it fetches again when the provider rotates them. A call with no pass is refused with 401 `missing_token`, one past its expiry with `expired_token`, any other bad pass with `invalid_token`. A server uses tokens or an identity provider, never both, and one with neither is open as before. For now every signed-in caller may do everything, and the `aip` command cannot sign in yet.
+- **`user_id` on a run** recorded by such a server: the id in the caller's pass that stays the same when their name changes, beside `user`, the name. `--user` on `aip runs`, `aip audit` and `aip export runs` matches either. Runs on an open server or one with tokens have none.
+- **`GET /health` says where to sign in**: `access`, with the `issuer` and the `client_id`, on a server with an identity provider and nothing more on any other.
+
 ### Removed
 - **Audit queries stored on the server** (breaking; [#45](https://github.com/zach-blumenfeld/aip/issues/45), [#55](https://github.com/zach-blumenfeld/aip/issues/55)). `aip audit --save` and `--delete`, `PUT` and `DELETE /audit/{name}`, and the SDK's `Client.save_audit` and `Client.delete_audit` are gone, on every server. A stored query could read the whole database and could not be limited to one procedure. `aip audit` still lists and runs the thirteen built-in queries. If you saved a query, copy its Cypher out with 0.9 before upgrading the server (`docs/upgrading.md` has the query that prints it); to ask it again, run `aip export runs` and query the file, or query the database with its operator's leave. Queries already in a store are left there and never read.
 

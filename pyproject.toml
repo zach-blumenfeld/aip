@@ -17,6 +17,7 @@ dependencies = [
     "mcp>=2.3,<3",
     "neo4j>=6.0",
     "pydantic>=2.11",
+    "pyjwt[crypto]>=2.15.1",
     "pyyaml>=6.0.3",
     "relate-db>=1.1,<2",
     "typesafe-sdk>=0.7.1",

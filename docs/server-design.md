@@ -85,13 +85,13 @@ unless forced (`aip run name@rev --force`). Publishing its bundle again brings i
 | `GET /bundles?drafts=` | every bundle held, newest first, each with `draft` and its `revision` if it has one; `drafts=true` for the drafts alone |
 | `GET /bundles/{bundle_id}` | describe a bundle by id, or with `Accept: application/octet-stream` hand it back |
 | `GET /catalog/{ref}/graph`, `GET /bundles/{bundle_id}/graph` | the bundle's own graph as JSON: `name`, `revision`, `draft`, `bundle_id` and `graph`, the `nodes` and `edges` of `docs/language/bundle.md` in the shape `aip compile --json` prints, here with the source (`Procedure.source`) and each file's contents (`File.text`, or `base64`). What a page draws a procedure from and shows as its source, without opening an `.rl` |
-| `POST /runs` (the run as JSON) | record a run where it stopped: the whole run each time, upserted by `run_id`. The bundle it names must be held (404 `unknown_bundle` otherwise). Replies `{"run_id", "user", "draft", "revision"}`: who the token stands for, and what the store holds the bundle as |
-| `GET /runs?name=&status=&agent=&session=&user=&draft=&limit=` | runs, most recently started first (a run answered later keeps its place): `run_id`, `name`, `revision`, `bundle_id`, `status`, `draft`, `identity`, `started`, `finished`, `created`, `updated`, `entries`, and `result`, what a finished run ended with (null otherwise) |
+| `POST /runs` (the run as JSON) | record a run where it stopped: the whole run each time, upserted by `run_id`. The bundle it names must be held (404 `unknown_bundle` otherwise). Replies `{"run_id", "user", "draft", "revision"}`: who the token stands for, and what the store holds the bundle as; on a server with an identity provider, `user_id` too |
+| `GET /runs?name=&status=&agent=&session=&user=&draft=&limit=` | runs, most recently started first (a run answered later keeps its place): `run_id`, `name`, `revision`, `bundle_id`, `status`, `draft`, `identity`, `started`, `finished`, `created`, `updated`, `entries`, and `result`, what a finished run ended with (null otherwise). `user` matches a run's `user` or its `user_id`, here and in the two calls below that take it |
 | `GET /runs/{run_id}` | one run's record, as it was posted |
 | `GET /audit` | the audit queries, the built-ins of `aip.server.audit`: each `query`, `description`, `builtin` (always true), `needs` (parameters it cannot run without) and `path` |
 | `GET /audit/{query}?name=&agent=&session=&user=&draft=&window=&limit=&repeats=&key=` | one query's rows (section 4) |
 | `GET /export/runs?name=&since=&agent=&session=&user=&draft=` | one Relate file holding the runs that match and the procedures they ran (`aip export runs`); `X-AIP-Runs`, `X-AIP-Procedures` and `X-AIP-Bundles` count them (a procedure's revisions and drafts are a bundle each); 404 when no run matches |
-| `GET /health` | `{"aip", "language", "backend", "local"}`, with no token: how a client tells an aip server from whatever else answers on a port. A local server (section 6) adds its `pid` |
+| `GET /health` | `{"aip", "language", "backend", "local"}`, with no token: how a client tells an aip server from whatever else answers on a port. A local server (section 6) adds its `pid`, and a server with an identity provider adds `access`, `{"issuer", "client_id"}`: where a client signs in, and as which application |
 
 **An upload is read as a bundle is read anywhere** (`aip.compiler.read_bundle`): every file's
 bytes against its hash, the source and files against the bundle id, and the stored graph against
@@ -104,7 +104,7 @@ new `.rl`. Its bytes differ from the file that was uploaded, and its id does not
 content's, and the client verifies what it receives the same way.
 
 **Errors** are `{"error": {"kind", "message", "location"?, ...}}` with the status: 401
-`missing_token` or `invalid_token`, 403 `forbidden`, 404 `not_found` or `unknown_bundle`, 422
+`missing_token`, `invalid_token` or `expired_token`, 403 `forbidden`, 404 `not_found` or `unknown_bundle`, 422
 `invalid_request` or a bundle error's kind, 500 `internal`.
 
 **Auth** is a bearer token. A token has scopes, `read` (every GET), `run` (upload a draft, record
@@ -115,9 +115,26 @@ With no token configured the server is open, and a loopback client needs none ei
 (`--no-localhost` turns that off). The server answers CORS for pages on a loopback origin, where
 the console runs, and for the origins in `allow_origins`.
 
+**Or an identity provider, in place of tokens.** `[access]` in the config file names one, anything
+that speaks OpenID Connect: `issuer`, its address, and `audience`, what a pass must be issued for.
+The provider holds the users and their roles and signs a short-lived pass (a JWT) for each caller;
+the server keeps none of that. It fetches the provider's public keys from the address in the
+issuer's discovery document, keeps them in memory, and fetches them again when a pass names a key
+it does not have, so a key rotated at the provider needs no restart. Every call but `GET /health`
+then carries a pass, a loopback caller's too: none is 401 `missing_token` ("this server uses an
+identity provider; run `aip login`"), one past its expiry 401 `expired_token`, and one whose
+signature, issuer or audience does not hold 401 `invalid_token`, with the check that failed in
+the message. The roles are read from the pass's `roles` (`roles_claim` names another field, as a
+dotted path) and `[access.roles]` maps a provider's names onto AIP's. A server uses tokens or an
+identity provider, never both: a config with `issuer` and any token is refused at start.
+`aip.server.access` is all of it, and the only module that uses the JWT library.
+
 **Identity.** A run says who ran it: `agent` and `session` are the client's claim (`--agent`,
 `AIP_AGENT`, `--session`, `AIP_SESSION`); `user` is the server's, the name of the token the run
 was posted with, written into the record whatever the client sent, and `null` on an open server.
+On a server with an identity provider `user` is the name in the caller's pass
+(`preferred_username`, else `email`, else `sub`), and `user_id` is beside it: the pass's `sub`,
+which stays the same when the name changes. No other server writes a `user_id`.
 `agent_version` is beside them when the client gave one (`aip mcp` sends the MCP client's own
 version): it is kept on the run and shown with it, and runs are filtered by `agent` alone.
 
@@ -142,7 +159,7 @@ server writes its own nodes, told from a bundle's by label:
 | `Name` | `name`, `pinned` (a revision, when one is pinned) |
 | `Revision` | `id` (`name@revision`), `name`, `revision` (text), `number`, `bundle_id`, `published_at`, `retired` |
 | `Bundle` | `bundle_id`, `name`, `description`, `stored_at`, `draft` (true until published), `described` (the description `GET /catalog/{ref}` returns, as JSON) |
-| `Run` | `run_id`, `bundle_id`, `name`, `revision`, `draft`, `status`, `agent`, `agent_version` (when given), `session`, `user`, `started`, `finished`, `created`, `updated`, `position`, `batch`, `entries` (how many); when paused `paused_at`, `paused_since`, `tasks`; when failed `error` (the kind), `error_step`, `error_message`; `json` (the run without its history) |
+| `Run` | `run_id`, `bundle_id`, `name`, `revision`, `draft`, `status`, `agent`, `agent_version` (when given), `session`, `user`, `user_id` (when the server has an identity provider), `started`, `finished`, `created`, `updated`, `position`, `batch`, `entries` (how many); when paused `paused_at`, `paused_since`, `tasks`; when failed `error` (the kind), `error_step`, `error_message`; `json` (the run without its history) |
 | `Entry` | one per history entry: `run_id`, `bundle_id`, `seq`, `step`, `kind`, `pass`, `loop` (the innermost), `loops` (each enclosing loop and pass, `revise 0`), `at`, `seconds`; a `Decide`: `model`, `endpoint`, `model_seconds`, `history_sent`, `batched`, `batch_size`; a `Task_Agent`: `agent`, `session`, `waited_seconds`, and when what answering took is known, `work` (`reported` when the agent said so with `aip resume --work`, as `aip agent` does; `observed` only in a record an earlier 0.9 wrote), `model`, `tool_calls` (how many), `tokens` (the total), and `work_seconds`; a `Route`: `read`, `value`, `to`, `check_fired`, `check_reason`, `check_confidence`, `check_below`; an `Execute`: `script`; a loop's exit: `exit` (`until`, `items`, `times`, `cap`), `exit_where`, `iterations`; the first entry of a `Loop` pass: `until_holds`, `until_where`; `sha` and `json` (the entry as posted) |
 | `Answer` | one per answer object an entry produced: `run_id`, `bundle_id`, `seq`, `step`, `name`, `value`, `source` (`measured`, `scripted`, `agent`, `aggregated`), `confidence`, `score`, `probabilities` (JSON); an aggregation's: `answers` (how many it judged), `held`, `barred` |
 | `Meta` | `key: 'builtins'`, `offered` (the ids of the built-in bundles this store has been offered) |
@@ -235,7 +252,8 @@ than the client; a bundle the server already holds keeps its revision.
 `aip audit` asks the store questions by name (`src/aip/server/audit.py`, one Cypher statement
 each, the same on both backends; "governance" is what the record, the pins and the retirements
 add up to, and none of these decides who may do what, so the command says what it does). Every
-query takes the same parameters: `name`, `agent`, `session`, `user` and `draft` filter the runs
+query takes the same parameters: `name`, `agent`, `session`, `user` (a run's `user` or its
+`user_id`) and `draft` filter the runs
 (`draft=true` the runs of a bundle with no revision, `false` those of a published one), `window`
 is how many of the most recent matching runs are looked at (default 100), `limit` how many rows
 come back (default 50).

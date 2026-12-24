@@ -9,12 +9,18 @@ Precedence, highest first:
    into flag defaults and fills in unset environment variables)
 4. built-in defaults
 
-The config file has three tables. `[server]` is the listener: `host`, `port`, `token`,
+The config file has four tables. `[server]` is the listener: `host`, `port`, `token`,
 `read_token`, `localhost_open`, `log_level`, `allow_origins` (pages on these origins may call
 the server; loopback origins always may, for the console). `[tokens]` names people: each line
 is `name = "token"`, a bearer token with every scope whose runs are recorded with that name as
 their `user`. `[backend]` picks the store: `kind` (`relate`, the default, or `neo4j`), `path`
-for the Relate store file, `uri`, `user`, `password`, `database` for Neo4j. The Neo4j values
+for the Relate store file, `uri`, `user`, `password`, `database` for Neo4j. `[access]` hands identity to an identity provider in place
+of the tokens (`aip.server.access`): `issuer`, its address; `audience`, what a pass must be issued
+for, required with `issuer`; `client_id`, the application `aip login` signs in as when that is not
+the audience; `roles_claim`, where the pass holds the roles (`roles` unless set, a dotted path);
+and the table `[access.roles]`, the provider's role names onto AIP's. A server uses tokens or an
+identity provider, never both: a file with `issuer` and any of `token`, `read_token` or `[tokens]`
+is refused. The Neo4j values
 are applied by setting their `NEO4J_*` environment variables when unset, since the Neo4j
 connection reads those; that is what makes rule 2 beat rule 3 for them too. The filesystem
 backend of 0.8 is gone: `kind = "filesystem"` is refused with where the store is now, and its
@@ -69,6 +75,7 @@ _FLAG_KEYS = {
 _KNOWN = {
     "server": {"host", "port", "token", "read_token", "localhost_open", "log_level", "allow_origins"},
     "backend": {"kind", "path", "uri", "user", "password", "database"},
+    "access": {"issuer", "audience", "client_id", "roles_claim", "roles"},
 }
 
 EXAMPLE = """\
@@ -88,6 +95,15 @@ log_level = "info"
 
 # [tokens]                # one bearer token per person: the name is the `user` of their runs
 # zach = "..."
+
+# [access]                # an identity provider in place of the tokens above: never both
+# issuer = "https://id.example.com/realms/acme"   # its address, as its passes name it
+# audience = "aip"         # what a pass must be issued for; required with `issuer`
+# client_id = "aip"        # the application `aip login` signs in as; the audience unless set
+# roles_claim = "roles"    # where the pass holds the roles, a dotted path
+#                          # (Keycloak: "resource_access.aip.roles"; Okta: "groups")
+# [access.roles]           # the provider's role names onto AIP's, when it cannot hold `:` or `*`
+# "aip-run-lending" = "aip:run:lending_*"
 
 [backend]
 kind = "relate"           # one file this server alone writes; or "neo4j" for a shared database
@@ -227,8 +243,35 @@ def read_config(path: Path) -> JSON:
                           f"(kind \"relate\", `path` default {DEFAULT_STORE}); publish your procedures to it again with `aip publish`")
     if kind is not None and kind not in ("relate", "neo4j"):
         raise ConfigError(f"{path}: backend.kind must be \"relate\" or \"neo4j\", not {kind!r}")
+    check_access(path, data)
     return {table: {k: v for k, v in values.items() if (table, k) not in RETIRED} if table in _KNOWN else values
             for table, values in data.items()}
+
+
+def check_access(path: Path, data: JSON) -> None:
+    """`[access]`: an issuer and an audience, the roles map as text onto text, and no token beside it."""
+    from aip.server.access import CHOOSE_ONE
+
+    access = data.get("access")
+    if access is None:
+        return
+    for key in ("issuer", "audience", "client_id", "roles_claim"):
+        if key in access and not (isinstance(access[key], str) and access[key].strip()):
+            raise ConfigError(f"{path}: access.{key} must be text")
+    issuer = access.get("issuer")
+    if not issuer:
+        raise ConfigError(f"{path}: [access] needs `issuer`, the identity provider's address; remove the table to use tokens or none")
+    if not issuer.startswith(("https://", "http://")):
+        raise ConfigError(f"{path}: access.issuer is the identity provider's address (https://...), not {issuer!r}")
+    if not access.get("audience"):
+        raise ConfigError(f"{path}: access.audience is required with `issuer`: what a pass must be issued for, "
+                          "so that a pass for another application is refused")
+    roles = access.get("roles", {})
+    if not isinstance(roles, dict) or not all(isinstance(v, str) and v for v in roles.values()):
+        raise ConfigError(f"{path}: [access.roles] is one `\"the provider's name\" = \"aip:run:lending_*\"` line per role")
+    server = data.get("server", {})
+    if server.get("token") or server.get("read_token") or data.get("tokens"):
+        raise ConfigError(f"{path}: {CHOOSE_ONE}")
 
 
 def apply_config(config: JSON, environ: Dict[str, str] | None = None) -> JSON:
@@ -255,6 +298,12 @@ def apply_config(config: JSON, environ: Dict[str, str] | None = None) -> JSON:
         defaults["no_localhost"] = not bool(localhost_open)
     if config.get("tokens"):
         defaults["named_tokens"] = dict(config["tokens"])
+    if config.get("access"):
+        from aip.server.access import ROLES_CLAIM, Access
+
+        access = config["access"]
+        defaults["access"] = Access(issuer=access["issuer"], audience=access["audience"], client_id=access.get("client_id"),
+                                    roles_claim=access.get("roles_claim", ROLES_CLAIM), roles=dict(access.get("roles", {})))
     return defaults
 
 

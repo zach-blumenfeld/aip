@@ -2,7 +2,8 @@
 catalog read as one graph. Named Cypher, one body for both backends.
 
 Served as `GET /audit` (the list) and `GET /audit/{query}` (the rows). Every query takes the same
-parameters: `name`, `agent`, `session`, `user` and `draft` (optional filters on the runs; `draft`
+parameters: `name`, `agent`, `session`, `user` and `draft` (optional filters on the runs; `user`
+matches a run's `user` or its `user_id`; `draft`
 true for runs of a bundle with no revision, false for runs of a published one), `window` (the last
 N matching runs considered), `limit` (rows returned), `repeats` (for `repeated-cycles`) and `key`
 (for `lineage`). The queries over runs are also written out, with what each answers, in
@@ -71,7 +72,7 @@ SCRIPT_ERRORS = ["script_failed", "timeout", "requires_unmet"]
 WINDOW = """
 MATCH (r:Run)
 WHERE ($name IS NULL OR r.name = $name) AND ($agent IS NULL OR r.agent = $agent)
-  AND ($session IS NULL OR r.session = $session) AND ($user IS NULL OR r.user = $user)
+  AND ($session IS NULL OR r.session = $session) AND ($user IS NULL OR r.user = $user OR r.user_id = $user)
   AND ($draft IS NULL OR r.draft = $draft)
 WITH r ORDER BY r.updated DESC LIMIT $window
 """

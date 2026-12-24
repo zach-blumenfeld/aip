@@ -19,7 +19,8 @@ stopped. So the API is the contract `aip.client.server` lists, and nothing else:
   opening an `.rl`.
 - **runs**: `POST /runs` (the whole run as JSON, upserted by `run_id`; the bundle it names must
   be held, else 404 `unknown_bundle`; the reply names the `user` the token stands for, which the
-  server writes into the run's identity whatever the client claimed), `GET /runs` (newest first;
+  server writes into the run's identity whatever the client claimed, and on a server with an
+  identity provider the `user_id` beside it), `GET /runs` (newest first;
   `name`, `status`, `agent`, `session`, `user`, `draft`, `limit`), `GET /runs/{run_id}`.
   The reply also says what the store made of it: `draft` (the bundle has no revision) and the
   `revision` the bundle is published as.
@@ -29,7 +30,9 @@ stopped. So the API is the contract `aip.client.server` lists, and nothing else:
 - **export**: `GET /export/runs?name=&since=&agent=&session=&user=&draft=` hands back one
   Relate file holding the runs that match and the procedures they ran (`aip export runs`).
 - **health**: `GET /health`, with no token: `{"aip", "language", "backend", "local"}`, which is
-  how a client tells an aip server from whatever else answers on a port (a local server adds its `pid`).
+  how a client tells an aip server from whatever else answers on a port (a local server adds its
+  `pid`, and a server with an identity provider adds `access`: `{"issuer", "client_id"}`, which is
+  all `aip login` needs to know).
 
 An upload is a bundle file and is treated as one: it is read and verified exactly as `aip run
 file.rl` would (`aip.compiler.read_bundle`), and a file that is not a bundle, was edited, or is
@@ -46,6 +49,11 @@ Errors are `{"error": {"kind", "message", "location"?, ...}}`. Auth is a bearer 
 has scopes (`read`: every GET; `run`: upload a draft and record runs; `publish`: publish, pin,
 retire) and may have a name, which is the `user` of the runs recorded with it. With no tokens
 configured the server is open, and a loopback client may call without a token either way.
+
+A server told to use an identity provider (`access`, `aip.server.access`) has no tokens: every
+call but `GET /health` carries a pass the provider signed, loopback callers included, and the
+`user` and `user_id` of a run come from it. No pass is 401 `missing_token`, a pass past its
+expiry 401 `expired_token`, and one that fails any other check 401 `invalid_token`.
 """
 
 from __future__ import annotations
@@ -66,6 +74,7 @@ from starlette.concurrency import run_in_threadpool
 
 from aip.compiler.bundle import BUNDLE_SUFFIX, Bundle, BundleError
 from aip.server import audit
+from aip.server.access import CHOOSE_ONE, SIGN_IN, Access, AccessError, Caller, Verifier, bearer
 from aip.server.store import InvalidRun, NotFound, RetiredRevision, UnknownBundle
 
 JSON = dict[str, Any]
@@ -147,7 +156,8 @@ def read_upload(data: bytes) -> Bundle:
 
 
 def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]] | None = None, localhost_open: bool = True,
-               allow_origins: list[str] | None = None, builtins: bool = True, local: bool = False) -> FastAPI:
+               allow_origins: list[str] | None = None, builtins: bool = True, local: bool = False,
+               access: Access | Verifier | None = None) -> FastAPI:
     """Build the server over `backend`.
 
     tokens:          bearer token -> `Token` (or just its scopes); empty or None means no auth
@@ -155,12 +165,17 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
     allow_origins:   origins besides loopback ones whose pages may call this server (CORS)
     builtins:        publish the package's built-in bundles this store has not been offered yet
     local:           this is the server a client started for itself (`aip server --local`); `GET /health` says so
+    access:          the identity provider whose passes say who is calling (`[access]` of the config, or
+                     a `Verifier` built over it), in place of `tokens`: giving both is a `ValueError`
 
     `app.state.last_request` is the monotonic time of the last request, which is how a local
     server knows it has been idle.
     """
     store = backend.store
     known = {t: v if isinstance(v, Token) else Token(frozenset(v)) for t, v in (tokens or {}).items()}
+    if access is not None and known:
+        raise ValueError(CHOOSE_ONE)
+    verifier = Verifier(access) if isinstance(access, Access) else access
     if builtins:
         from aip.server.builtins import publish_builtins
 
@@ -185,6 +200,10 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError):
         return answer(exc)
+
+    @app.exception_handler(AccessError)
+    async def _access_error(_: Request, exc: AccessError):
+        return answer(ApiError(exc.status, exc.kind, exc.message))
 
     @app.exception_handler(UnknownBundle)
     async def _unknown_bundle(_: Request, exc: UnknownBundle):
@@ -229,8 +248,22 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
             return Token()
         raise ApiError(401, "missing_token", "a bearer token is required")
 
+    def caller_of(request: Request) -> Caller | None:
+        """Who the call's pass says is calling, on a server with an identity provider (checked once
+        a request); None on an open server or one with tokens, where `token_of` answers."""
+        if verifier is None:
+            return None
+        if getattr(request.state, "caller", None) is None:
+            token = bearer(request.headers.get("authorization"))
+            if token is None:
+                raise ApiError(401, "missing_token", SIGN_IN)
+            request.state.caller = verifier.verify(token)
+        return request.state.caller
+
     def require(scope: str):
         def check(request: Request) -> None:
+            if caller_of(request) is not None:       # signed in: every scope, until roles decide each call
+                return
             if scope not in token_of(request).scopes:
                 raise ApiError(403, "forbidden", f"this call needs the {scope!r} scope")
         return Depends(check)
@@ -259,6 +292,8 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
                  "backend": getattr(backend, "kind", None), "local": local}
         if local:                                    # loopback only: the client that started it may stop it
             about["pid"] = os.getpid()
+        if verifier is not None:                     # where a client signs in, and as which application
+            about["access"] = verifier.access.about()
         return about
 
     # ------------------------------------------------------------------ catalog
@@ -334,6 +369,9 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
 
     @app.post("/runs", dependencies=[require(RUN)])
     def record(body: JSON, request: Request) -> JSON:
+        caller = caller_of(request)
+        if caller is not None:
+            return store.record(dict(body), user=caller.user, user_id=caller.user_id)
         return store.record(dict(body), user=token_of(request).name)
 
     @app.get("/runs", dependencies=[require(READ)])

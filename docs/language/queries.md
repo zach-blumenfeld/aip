@@ -116,7 +116,7 @@ in Neo4j alike; `docs/server-design.md` has the properties):
 ```
 (:Name {name, pinned})-[:HAS_REVISION]->(:Revision {name, revision, number, published_at, retired})
 (:Revision)-[:OF]->(:Bundle {bundle_id, name, stored_at, draft})-[:HOLDS]->(:Procedure)
-(:Run {run_id, name, revision, draft, status, agent, session, user, started, finished})-[:OF]->(:Bundle)
+(:Run {run_id, name, revision, draft, status, agent, session, user, user_id, started, finished})-[:OF]->(:Bundle)
 (:Run)-[:HAS_ENTRY]->(:Entry {seq, step, kind, at, seconds, ...})-[:THEN]->(:Entry)
 (:Entry)-[:AT]->(:Step or :Loop)
 (:Entry)-[:GAVE]->(:Answer {name, value, confidence, source, ...})-[:ANSWERS]->(:Question or :Aggregation)

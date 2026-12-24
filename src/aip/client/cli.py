@@ -1015,16 +1015,26 @@ def server_command(argv: list[str]) -> int:
         tokens[args.read_token] = Token(frozenset({READ}))
     for name, token in (getattr(args, "named_tokens", None) or {}).items():
         tokens[token] = Token(ALL_SCOPES, name)
-    if not tokens and args.host not in ("127.0.0.1", "localhost", "::1"):
+    access = getattr(args, "access", None)            # [access] of the config file: an identity provider
+    if access is not None and tokens:
+        from aip.server.access import CHOOSE_ONE
+
+        print(f"aip server: {CHOOSE_ONE}", file=sys.stderr)
+        return 1
+    if not tokens and access is None and args.host not in ("127.0.0.1", "localhost", "::1"):
         print(f"aip server: warning: listening on {args.host} with no --token; anyone who can reach it can publish "
               "and record here", file=sys.stderr)
-    app = create_app(backend, tokens=tokens, localhost_open=not args.no_localhost, allow_origins=args.allow_origin, local=args.local)
+    app = create_app(backend, tokens=tokens, localhost_open=not args.no_localhost, allow_origins=args.allow_origin, local=args.local,
+                     access=access)
     if loaded:
         print(f"aip server: configured from {', '.join(loaded)}", file=sys.stderr)
     print(f"aip server: {where}; http://{args.host}:{args.port}", file=sys.stderr)
     if tokens:
         print(f"aip server: {len(tokens)} bearer token(s); loopback clients "
               f"{'need one too' if args.no_localhost else 'need none'}", file=sys.stderr)
+    if access is not None:
+        print(f"aip server: identity provider {access.issuer}; every caller needs a pass from it, loopback clients too",
+              file=sys.stderr)
     server = uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port, log_level=args.log_level))
     if args.idle_exit:
         import threading

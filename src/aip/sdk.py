@@ -955,6 +955,8 @@ class Client:
             reply = self.server.record(handle.recording())
             if isinstance(reply, dict) and reply.get("user"):
                 handle.run.setdefault("identity", {})["user"] = reply["user"]
+            if isinstance(reply, dict) and reply.get("user_id"):   # a server with an identity provider: the pass's `sub`
+                handle.run.setdefault("identity", {})["user_id"] = reply["user_id"]
             if isinstance(reply, dict) and "draft" in reply:      # the store says which revision the bundle is, if any
                 handle.revision = reply.get("revision")
         except ServerError as exc:
