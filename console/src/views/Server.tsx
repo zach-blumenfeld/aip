@@ -1,13 +1,19 @@
 import { useState, useSyncExternalStore } from "react";
-import { api, describe, serverUrl, setToken, signIn, token } from "../api/client";
-import { consoleConfig } from "../api/console";
+import { api, describe, serverUrl, setToken, signIn, token, tokenSignIn } from "../api/client";
+import { HOSTED_CONFIG, NEEDS_LAUNCHER, consoleConfig } from "../api/console";
+import { allowsText } from "../api/token.ts";
+import { inCode } from "./SignIn";
 
 /** The server this console was started for, and the bearer token this browser sends it (never beyond the
  *  session, so it lives in sessionStorage). The server itself is fixed by `aip-console --server URL` (or
  *  `aip config`), since the runs the console starts are recorded on it too. A server with an identity provider
- *  takes no token: the page shows who is signed in with the `aip` command, and their AIP roles. */
+ *  takes no token: the page shows who is signed in with the `aip` command, and their AIP roles.
+ *
+ *  On a hosted page (aip#35) the server is the one its `console.json` names, nothing runs, and the token is the one
+ *  the person signed in with on the sign-in screen: whose it is, what it allows, and the way out. */
 export function Server() {
   const signedIn = useSyncExternalStore(signIn().subscribe, signIn().snapshot);
+  const withToken = useSyncExternalStore(tokenSignIn().subscribe, tokenSignIn().snapshot);
   const [bearer, setBearer] = useState(token());
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,12 +39,29 @@ export function Server() {
         <dd>
           <code data-testid="server-url">{config.server}</code>{" "}
           <span className="muted small">
-            {config.local
+            {config.hosted
+              ? <>from this page's <code>{HOSTED_CONFIG}</code>; the page calls it directly</>
+              : config.local
               ? <>the local server: <code>aip</code> starts it on this machine when a command needs it, and it stops when idle</>
               : <>from <code>aip-console --server</code>, else <code>aip config</code>; the page calls it directly</>}
           </span>
         </dd>
-        <dt>runs</dt><dd>by <code>aip {config.aip.version}</code> (language {config.aip.language}) on this machine, in <code>{config.workdir}</code></dd>
+        {config.hosted
+          ? <><dt>runs</dt><dd data-testid="server-read-only">none from this page, which reads: {inCode(NEEDS_LAUNCHER)}{" "}
+                (<code>npx aip-console --server {serverUrl()}</code>)</dd></>
+          : <><dt>runs</dt><dd>by <code>aip {config.aip?.version}</code> (language {config.aip?.language}) on this machine, in <code>{config.workdir}</code></dd></>}
+        {config.hosted && signedIn.access === null && (
+          <>
+            <dt>signed in</dt>
+            <dd data-testid="server-signed-in">
+              {withToken.status === "open" ? <span className="muted">nobody: this server is open and asks for no token</span>
+                : <>with {withToken.who?.user ? <>the token of <code>{withToken.who.user}</code></> : "a token with no name"}
+                    {allowsText(withToken.who) && <>, which <span data-testid="server-allows">{allowsText(withToken.who)}</span></>}{" "}
+                    <span className="muted small">this browser keeps it until you sign out</span>{" "}
+                    <button type="button" onClick={() => tokenSignIn().signOut()}>Sign out</button></>}
+            </dd>
+          </>
+        )}
         {signedIn.access !== null && (
           <>
             <dt>identity provider</dt>
@@ -64,7 +87,7 @@ export function Server() {
           </>
         )}
       </dl>
-      {signedIn.access === null && <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="fields">
+      {signedIn.access === null && !config.hosted && <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="fields">
         <label className="field">bearer token
           <input type="password" aria-label="bearer token" value={bearer} autoComplete="off"
                  onChange={(e) => setBearer(e.target.value)} />

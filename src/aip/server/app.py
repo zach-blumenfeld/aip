@@ -35,11 +35,13 @@ stopped. So the API is the contract `aip.client.server` lists, and nothing else:
   how a client tells an aip server from whatever else answers on a port (a local server adds its
   `pid`, and a server with an identity provider adds `access`: `{"issuer", "client_id"}`, which is
   all `aip login` needs to know).
-- **whoami**: `GET /whoami`: who the server takes the caller for, `{"user", "user_id", "roles"}`.
-  On a server with an identity provider that is what it read from the pass: the name, the id, and
-  the AIP roles after `[access] roles_claim` and the `[access.roles]` map are applied, which only
-  the server knows. With tokens, `user` is the token's name (null for one with none) and the
-  other two are null; an open server answers three nulls. The console's header shows it.
+- **whoami**: `GET /whoami`: who the server takes the caller for and what they may do,
+  `{"user", "user_id", "roles", "scopes"}`. On a server with an identity provider that is what
+  it read from the pass: the name, the id, and the AIP roles after `[access] roles_claim` and
+  the `[access.roles]` map are applied, which only the server knows; `scopes` is null, since
+  roles decide. With tokens, `user` is the token's name (null for one with none), `user_id` and
+  `roles` are null and `scopes` is what the token allows, of `read`, `run` and `publish`; an
+  open server answers nulls and all three scopes. The console's header shows it.
 
 An upload is a bundle file and is treated as one: it is read and verified exactly as `aip run
 file.rl` would (`aip.compiler.read_bundle`), and a file that is not a bundle, was edited, or is
@@ -404,8 +406,10 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
     def whoami(request: Request) -> JSON:
         caller = caller_of(request)
         if caller is None:
-            return {"user": token_of(request).name, "user_id": None, "roles": None}
-        return {"user": caller.user, "user_id": caller.user_id, "roles": sorted(role for role in caller.roles if role.startswith("aip:"))}
+            token = token_of(request)
+            return {"user": token.name, "user_id": None, "roles": None, "scopes": sorted(token.scopes)}
+        return {"user": caller.user, "user_id": caller.user_id, "roles": sorted(role for role in caller.roles if role.startswith("aip:")),
+                "scopes": None}
 
     # ------------------------------------------------------------------ catalog
 

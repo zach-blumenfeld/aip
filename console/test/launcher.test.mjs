@@ -2,7 +2,7 @@
 // The lines below are the ones aip 0.9.0 prints (src/aip/client/cli.py in this repository).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AGENT, MAX_MODEL_ANSWERS, MINIMUM_AIP, PASS_AIP, STUDIO_AGENT, STUDIO_PERSON, compareVersions, nextOf, parseConfiguredServer, parseModels, parseVersionLine, passOf, versionKey } from "../bin/aip-console.mjs";
+import { AGENT, MAX_MODEL_ANSWERS, MINIMUM_AIP, PASS_AIP, STUDIO_AGENT, STUDIO_PERSON, compareVersions, hostedConfig, nextOf, parseConfiguredServer, parseModels, parseVersionLine, passOf, versionKey } from "../bin/aip-console.mjs";
 
 test("the version line is 0.9's: `aip <version> language <language>`", () => {
   assert.deepEqual(parseVersionLine("aip 0.9.0 language 0.9\n"), { version: "0.9.0", language: "0.9" });
@@ -109,4 +109,16 @@ test("the pass `aip login --pass` printed is the page's, and anything else is wh
   const old = passOf({ status: 2, stdout: "", stderr: "usage: aip login [-h]\naip login: error: unrecognized arguments: --pass\n" });
   assert.equal(old.pass, null);
   assert.match(old.message, /unrecognized arguments: --pass.*needs aip 0\.10\.0 or newer/);
+});
+
+test("--static writes the server a hosted page calls: an address, a path on the page's own host, or that host", () => {
+  assert.deepEqual(hostedConfig("https://aip.example.com/"), { server: "https://aip.example.com" });
+  assert.deepEqual(hostedConfig("http://localhost:8000"), { server: "http://localhost:8000" });
+  assert.deepEqual(hostedConfig("/api/"), { server: "/api" });
+  assert.deepEqual(hostedConfig(undefined), { server: "" });
+  assert.deepEqual(hostedConfig("/"), { server: "" });
+  assert.match(hostedConfig("aip.example.com").problem, /not an http\(s\) address or a path/);
+  assert.match(hostedConfig("ftp://aip.example.com").problem, /not an http\(s\) address/);
+  assert.match(hostedConfig("//elsewhere.example.com").problem, /not an http\(s\) address/);
+  assert.match(hostedConfig("local").problem, /not an http\(s\) address/);
 });

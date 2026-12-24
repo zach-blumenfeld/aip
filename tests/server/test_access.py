@@ -469,20 +469,23 @@ def test_health_needs_nothing(world):
 
 def test_whoami_is_who_the_server_takes_the_caller_for(world, backend, provider):
     """`GET /whoami`: a pass, and the answer is the name, the id and the AIP roles the server read from it,
-    after the claim it was told to read and its map; on any other server there are no roles to say."""
+    after the claim it was told to read and its map; on any other server there are no roles to say, and
+    `scopes` is what the token allows."""
     refused(world.served.request("GET", "/whoami"), "missing_token")
-    assert world.call("GET", "/whoami", world.runner).json() == {"user": "ravi", "user_id": "id-ravi", "roles": ["aip:run:lending_*"]}
-    assert world.call("GET", "/whoami", world.nobody).json() == {"user": "nora", "user_id": "id-nora", "roles": []}
+    assert world.call("GET", "/whoami", world.runner).json() == {"user": "ravi", "user_id": "id-ravi", "roles": ["aip:run:lending_*"], "scopes": None}
+    assert world.call("GET", "/whoami", world.nobody).json() == {"user": "nora", "user_id": "id-nora", "roles": [], "scopes": None}
     both = world.as_("otto", "aip:run:hr_*", "aip:audit:hr_*", "billing-admin")
     assert world.call("GET", "/whoami", both).json()["roles"] == ["aip:audit:hr_*", "aip:run:hr_*"], "the AIP roles, in order"
 
     mapped = Served(backend, access=provider.verifier(roles_claim="resource_access.aip.roles", roles={"aip-run-lending": "aip:run:lending_*"}))
     headers = provider.headers("kim", ["aip:publish"], claims={"resource_access": {"aip": {"roles": ["aip-run-lending", "offline_access"]}}})
-    assert mapped.request("GET", "/whoami", headers=headers).json() == {"user": "kim", "user_id": "id-kim", "roles": ["aip:run:lending_*"]}
+    assert mapped.request("GET", "/whoami", headers=headers).json() == {"user": "kim", "user_id": "id-kim", "roles": ["aip:run:lending_*"], "scopes": None}
 
-    assert Served(backend).request("GET", "/whoami").json() == {"user": None, "user_id": None, "roles": None}
-    tokens = Served(backend, token_names={"secret": "zach"})
-    assert tokens.request("GET", "/whoami", headers={"Authorization": "Bearer secret"}).json() == {"user": "zach", "user_id": None, "roles": None}
+    everything = ["publish", "read", "run"]
+    assert Served(backend).request("GET", "/whoami").json() == {"user": None, "user_id": None, "roles": None, "scopes": everything}
+    tokens = Served(backend, token_names={"secret": "zach"}, tokens={"reader": Token(frozenset({"read"}))})
+    assert tokens.request("GET", "/whoami", headers={"Authorization": "Bearer reader"}).json() == {"user": None, "user_id": None, "roles": None, "scopes": ["read"]}
+    assert tokens.request("GET", "/whoami", headers={"Authorization": "Bearer secret"}).json() == {"user": "zach", "user_id": None, "roles": None, "scopes": everything}
     assert tokens.request("GET", "/whoami", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert tokens.request("GET", "/whoami").status_code == 401
 

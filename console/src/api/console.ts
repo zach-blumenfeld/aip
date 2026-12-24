@@ -7,25 +7,62 @@ import type { Graph } from "../graph/bundle.ts";
 import type { PassAnswer, PassSource } from "./signin.ts";
 import type { Description, PassRef, RunErrorBody, RunRecord, RunSummary, Task } from "./types";
 
-/** `GET /console/config`. */
+/** `GET /console/config`, or what a hosted page makes of its `console.json`. */
 export interface ConsoleConfig {
   mode: "server" | "folder";
+  /** The page is hosted (aip#35): static files with a `console.json` beside them and no launcher behind them, so
+   *  it reads and nothing more. No `/console/*` endpoint exists, and `aip`, `workdir` and `minimum` say nothing. */
+  hosted: boolean;
   server: string | null;
   /** The server is the one `aip config server local` starts on demand: it stops when idle and the launcher wakes it. */
   local: boolean;
   folder: string | null;
   workdir: string;
-  aip: { version: string; language: string };
+  aip: { version: string; language: string } | null;
   minimum: string;
+}
+
+/** The file a hosted page reads at its start, beside `index.html` (`aip-console --static DIR` writes it; aip
+ *  docs/deploying.md, "A hosted, read-only console"): `{"server": "https://aip.example.com"}`. `server` is the
+ *  AIP server's address: absolute, or a path on the page's own origin (`"/api"`), or `""` for that origin itself,
+ *  where a reverse proxy serves both. */
+export const HOSTED_CONFIG = "console.json";
+
+/** The server a hosted page's `console.json` names, as an address the page can call: resolved against the page's
+ *  own (`base`), with no slash at its end. */
+export function hostedServer(server: string, base: string): string {
+  return new URL(server === "" ? "/" : server, base).href.replace(/\/+$/, "");
 }
 
 let loaded: ConsoleConfig | null = null;
 
-/** Fetched once before the app renders (main.tsx); every view reads it synchronously after. */
+/** `console.json` beside the page, read: the server it names, or null when the page is not a hosted one (the
+ *  launcher answers `{"launcher": true}`; a development server answers with something that is not JSON). */
+async function hostedConfig(): Promise<string | null> {
+  let said: unknown;
+  try {
+    const res = await fetch(HOSTED_CONFIG, { headers: { Accept: "application/json" }, cache: "no-store" });
+    if (!res.ok) return null;
+    said = await res.json();
+  } catch { return null; }
+  if (said === null || typeof said !== "object" || (said as { launcher?: unknown }).launcher === true) return null;
+  const server = (said as { server?: unknown }).server;
+  if (typeof server !== "string") throw new Error(`${HOSTED_CONFIG} must name the AIP server: {"server": "https://..."} ("" for this page's own address)`);
+  try { return hostedServer(server, document.baseURI); }
+  catch { throw new Error(`${HOSTED_CONFIG} names a server that is not an address: ${JSON.stringify(server)}`); }
+}
+
+/** Fetched once before the app renders (main.tsx); every view reads it synchronously after. A hosted page is
+ *  told its server by the `console.json` beside it; any other asks the console's process. */
 export async function loadConsoleConfig(): Promise<ConsoleConfig> {
+  const hosted = await hostedConfig();
+  if (hosted !== null) {
+    loaded = { mode: "server", hosted: true, server: hosted, local: false, folder: null, workdir: "", aip: null, minimum: "" };
+    return loaded;
+  }
   const res = await fetch("/console/config", { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`the console's process answered ${res.status} for /console/config; start the page with \`aip-console\``);
-  loaded = (await res.json()) as ConsoleConfig;
+  loaded = { ...((await res.json()) as ConsoleConfig), hosted: false };
   return loaded;
 }
 
@@ -35,6 +72,12 @@ export function consoleConfig(): ConsoleConfig {
 }
 
 export const isFolderMode = () => consoleConfig().mode === "folder";
+
+/** A hosted, read-only page: no launcher, so no Run and no Studio (aip#35). */
+export const isHosted = () => consoleConfig().hosted;
+
+/** What a hosted page says where Run and the Studio would be. */
+export const NEEDS_LAUNCHER = "Run and the Studio need `aip-console` on your own machine";
 
 async function errorText(res: Response): Promise<string> {
   try { return ((await res.json()) as { error: { message: string } }).error.message; } catch { return `${res.status} ${res.statusText}`; }

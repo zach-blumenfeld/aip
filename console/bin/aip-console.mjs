@@ -3,6 +3,7 @@
 // procedures through the `aip` CLI.
 //
 //   aip-console [--server URL | FOLDER] [--port N] [--workdir DIR] [--aip PATH]
+//   aip-console --static DIR [--server URL]
 //
 // The page calls the AIP server directly for the catalog, the runs and the audit queries; nothing is
 // proxied. Runs go through the CLI, next to the data: the page posts to this process, which spawns
@@ -10,6 +11,11 @@
 // server-sent event, so scripts run here, the models are the ones this machine's `aip config` names, and
 // the run is recorded on the server by the CLI itself. With a FOLDER (a program directory, one holding
 // procedure.aip) instead of a server, runs are local and unrecorded and the server pages are hidden.
+//
+// With --static DIR nothing is served and no `aip` is run: the built page is written into DIR with a `console.json`
+// naming the AIP server, for any web server to host (aip#35; aip docs/deploying.md, "A hosted, read-only console").
+// That page has no process behind it, so it reads and nothing more: no Run, no Studio. The same page tells which
+// it is by asking for `console.json` beside it, which this process answers with `{"launcher": true}`.
 //
 // Driving a run (plan C6), as `aip agent` drives `assist`: the model sits outside the run. A run started
 // with `person` (a list of Task_Agent step names) stops for the page only at those steps; at any other
@@ -19,6 +25,8 @@
 // `answerer: {person, reason}`: a person's step, or why the model did not answer (it gave up, no key).
 //
 // Endpoints, all under /console/ and only for this machine (loopback Host, same-origin posts):
+//   GET  /console.json            {launcher: true}: this page has a launcher, so /console/config says the rest (a
+//                                 hosted page finds its server there instead: `--static`)
 //   GET  /console/config          {mode, server, local, folder, workdir, aip: {version, language}, minimum}
 //   GET  /console/procedure?ref=  `aip info <ref> --json` (the folder's, in folder mode)
 //   GET  /console/graph           folder mode: `aip compile --check --json` on the folder, with `source`,
@@ -184,6 +192,7 @@ export function parseModels(text) {
 // ------------------------------------------------------------------ arguments
 
 const USAGE = `usage: aip-console [--server URL | FOLDER] [--port N] [--workdir DIR] [--aip PATH]
+       aip-console --static DIR [--server URL]
 
   --server URL   the AIP server the page reads and the runs are recorded on (default: what \`aip config\` names;
                  \`local\` is the server aip starts on this machine when a command needs it)
@@ -191,7 +200,10 @@ const USAGE = `usage: aip-console [--server URL | FOLDER] [--port N] [--workdir 
                  history and audit pages are hidden
   --port N       where to serve the console (default 4280; 0 picks a free port)
   --workdir DIR  the runs' working directory, where scripts read and write files (default the current one)
-  --aip PATH     the aip CLI to run (default $AIP_BIN, else \`aip\` on PATH); needs ${MINIMUM_AIP} or newer`;
+  --aip PATH     the aip CLI to run (default $AIP_BIN, else \`aip\` on PATH); needs ${MINIMUM_AIP} or newer
+  --static DIR   serve nothing: write the hosted, read-only console into DIR, static files for any web server,
+                 with a console.json naming --server (an address, a path on the page's own host such as /api, or
+                 left out when a reverse proxy serves the page and the AIP server from one address). No Run, no Studio`;
 
 function parseArgs(argv) {
   const args = { port: 4280, workdir: process.cwd(), aip: process.env.AIP_BIN || "aip" };
@@ -205,6 +217,7 @@ function parseArgs(argv) {
     else if (a === "--port") args.port = Number(value());
     else if (a === "--workdir") args.workdir = path.resolve(value());
     else if (a === "--aip") args.aip = value();
+    else if (a === "--static") args.static = path.resolve(value());
     else if (a === "-h" || a === "--help") { console.log(USAGE); process.exit(0); }
     else if (a.startsWith("-")) fail(`unknown option ${a}`);
     else if (args.target === undefined) args.target = a;
@@ -534,6 +547,8 @@ async function readJson(req) {
 function serveFile(req, res) {
   const url = new URL(req.url, "http://console");
   let rel = decodeURIComponent(url.pathname);
+  // What a hosted page finds its server in (`--static`); here it says to ask this process.
+  if (rel === `/${HOSTED_CONFIG}`) return json(res, 200, { launcher: true });
   if (rel === "/" || rel === "") rel = "/index.html";
   const file = path.resolve(DIST, "." + rel);
   if (!file.startsWith(DIST + path.sep) || !existsSync(file) || !statSync(file).isFile()) {
@@ -760,10 +775,50 @@ function handler(setup, port) {
   };
 }
 
+// ------------------------------------------------------------------ the hosted page
+
+/** The file a hosted page reads at its start, beside index.html. */
+export const HOSTED_CONFIG = "console.json";
+
+/** What `--static` writes in it: `{server}`, the AIP server as the page will call it. An http(s) address, a path on
+ *  the page's own host (`/api`), or "" for that host itself; `{problem}` for anything else. */
+export function hostedConfig(server) {
+  const given = (server ?? "").trim();
+  if (given === "" || given === "/") return { server: "" };
+  if (given.startsWith("/") && !given.startsWith("//")) return { server: given.replace(/\/+$/, "") };
+  let url = null;
+  try { url = new URL(given); } catch { /* not an address */ }
+  if (url === null || (url.protocol !== "http:" && url.protocol !== "https:")) {
+    return { problem: `--server ${given} is not an http(s) address or a path on the page's own host (such as /api)` };
+  }
+  return { server: given.replace(/\/+$/, "") };
+}
+
+/** `--static DIR`: the built page and its console.json, written into DIR. */
+function writeStatic(dir, server) {
+  const config = hostedConfig(server);
+  if (config.problem) fail(config.problem);
+  if (existsSync(dir) && !statSync(dir).isDirectory()) fail(`--static ${dir} is not a directory`);
+  mkdirSync(dir, { recursive: true });
+  cpSync(DIST, dir, { recursive: true });
+  writeFileSync(path.join(dir, HOSTED_CONFIG), JSON.stringify(config, null, 2) + "\n");
+  console.log(`aip-console: the hosted, read-only console is in ${dir}; its ${HOSTED_CONFIG} names ` +
+              `${config.server === "" ? "the page's own address as the AIP server" : `the AIP server ${config.server}`}`);
+}
+
 // ------------------------------------------------------------------ main
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.static !== undefined) {
+    if (args.target !== undefined) fail("--static writes the console for a server; a FOLDER has none");
+    if (!existsSync(path.join(DIST, "index.html"))) {
+      console.error(`aip-console: no built page at ${DIST}; run \`npm run build\` in the console's folder`);
+      process.exit(1);
+    }
+    writeStatic(args.static, args.server);
+    return;
+  }
   const aipVersion = checkAip(args.aip);
   if (aipVersion.problem) {
     console.error(aipVersion.problem);

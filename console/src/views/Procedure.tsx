@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, describe, filesOf, sourceOf } from "../api/client";
-import { consoleConfig, describeProcedure, folderGraph, type Diagnostic, type FolderGraph } from "../api/console";
+import { consoleConfig, describeProcedure, folderGraph, isHosted, type Diagnostic, type FolderGraph } from "../api/console";
 import type { BundleGraph, CatalogEntry, Description } from "../api/types";
 import { Code } from "../highlight/Code.tsx";
 import { bundleOf, href, navigate } from "../router";
@@ -38,6 +38,7 @@ export function Procedure({ reference, view }: { reference: string; view?: strin
   if (about === null) return <p className="muted">Loading {reference}…</p>;
 
   const draft = about.draft === true || !about.revision;
+  const hosted = isHosted();      // a hosted page reads: no Run, no Studio, no pin or retire
   const exact = draft ? reference : `${about.name}@${about.revision}`;
   // Revisions are newest first; the one after the current is the one published before it.
   const revisions = entry?.revisions.map((r) => r.revision) ?? [];
@@ -62,8 +63,8 @@ export function Procedure({ reference, view }: { reference: string; view?: strin
         <a href={href({ page: "source", ref: exact })}>source</a>
         {bundle && <span className="muted"> · {filesOf(bundle).length + 1} files</span>}
         {previous && about.revision && <> · <a href={href({ page: "diff", name: about.name, a: previous, b: about.revision })}>diff with previous</a></>}
-        {!draft && <>{" · "}<a href={href({ page: "run", ref: exact })}>run</a></>}
-        {" · "}<a href={href({ page: "studio", ref: exact })} data-testid="open-studio">edit in the studio</a>
+        {!draft && !hosted && <>{" · "}<a href={href({ page: "run", ref: exact })}>run</a></>}
+        {!hosted && <>{" · "}<a href={href({ page: "studio", ref: exact })} data-testid="open-studio">edit in the studio</a></>}
         {" · "}<a href={href({ page: "runs", name: about.name, draft: draft ? true : undefined })}>history</a>
         <span className="muted"> · bundle <code title={about.bundle_id}>{about.bundle_id.slice(0, 12)}</code></span>
       </p>
@@ -211,10 +212,10 @@ function Revisions({ entry, current, onChanged }: { entry: CatalogEntry; current
                 {r.retired && <span className="status-tag flagged" data-testid="retired-tag">retired</span>}
               </td>
               <td className="actions">
-                {r.revision === entry.pinned
+                {isHosted() ? null : r.revision === entry.pinned
                   ? <button type="button" data-testid="unpin" onClick={() => act(api.pin(entry.name, null))}>Unpin</button>
                   : <button type="button" data-testid="pin" disabled={r.retired} onClick={() => act(api.pin(entry.name, r.revision))}>Pin</button>}
-                {!r.retired && <button type="button" data-testid="retire" onClick={() => act(api.retire(entry.name, r.revision))}>Retire</button>}
+                {!r.retired && !isHosted() && <button type="button" data-testid="retire" onClick={() => act(api.retire(entry.name, r.revision))}>Retire</button>}
               </td>
             </tr>
           ))}

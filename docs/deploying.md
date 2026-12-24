@@ -175,7 +175,8 @@ What that buys:
 - **The record says who.** Every run is recorded with the name of the token that made it; `aip
   runs --user zach` and the audit queries filter on it.
 - **One console.** `npx aip-console --server https://aip.example.com`, with a token, shows the
-  whole team's catalog and history.
+  whole team's catalog and history; or host the console once, read-only, at an address everyone
+  opens ([below](#a-hosted-read-only-console)).
 - **One place to upgrade.**
 
 What to know before relying on it:
@@ -189,10 +190,92 @@ What to know before relying on it:
   files, their decision-model key and their credentials; the server is where they are published
   and recorded.
 
+### A hosted, read-only console
+
+`npx aip-console` starts the console on your own machine, because it runs procedures there with
+your `aip`. For people who only look (the catalog, a procedure and its graph, its source and
+diffs, history, a run's record, run traffic, the audit queries), the same page can be hosted
+once, as static files on any web server, at an address the team shares. Hosted, it reads and
+nothing more: Run and the Studio are not offered, and the page says they need `aip-console` on
+your own machine.
+
+**1. Write the files.** On any machine with Node:
+
+```bash
+npx aip-console --static ./aip-console-site --server https://aip.example.com
+```
+
+That writes the built page into `./aip-console-site` with one file beside `index.html` that
+names the server, `console.json`:
+
+```json
+{
+  "server": "https://aip.example.com"
+}
+```
+
+The page reads it when it opens, so pointing the console at another server is an edit to that
+file, not a new build. `server` is the AIP server's address as a browser reaches it; a path on
+the page's own host (`"/api"`); or `""`, the page's own address, for the reverse proxy of step 2.
+The folder needs no `aip` and no process of its own: copy it to whatever serves your static
+files, under any path.
+
+**2. Let the page call the server.** The page calls the AIP server from the browser, so one of
+two things has to hold.
+
+- **The page is at another address than the server.** Name the page's origin (scheme, host and
+  port, no path) in the server's config, and the server answers its calls; a page anywhere else
+  on the web cannot read it:
+
+  ```toml
+  [server]
+  allow_origins = ["https://console.example.com"]
+  ```
+
+  (`aip server --allow-origin https://console.example.com` is the flag.)
+
+- **One address serves both**, behind the reverse proxy that already terminates TLS for the
+  server. Nothing to configure on the server then, since the page and the server share an
+  origin. Write the files with no `--server` (`console.json` then holds `"server": ""`), serve
+  them under a path of their own and send everything else to `aip server`. With Caddy:
+
+  ```
+  aip.example.com {
+      redir /console /console/
+      handle_path /console/* {
+          root * /srv/aip-console-site
+          file_server
+      }
+      reverse_proxy 127.0.0.1:8000
+  }
+  ```
+
+  The console is then `https://aip.example.com/console/`, and `aip config server
+  https://aip.example.com` is unchanged for the clients.
+
+**3. Sign in.** What the page opens on follows the server:
+
+| The server | What the page does |
+|---|---|
+| has tokens | opens on a sign-in screen that asks for one. A token the server accepts opens the catalog, and the header says whose it is and what it allows ("read only" for the read-only token); one it refuses stays on the screen with the server's reason. The browser keeps the token until you sign out, so a new tab does not ask again |
+| is open | opens on the catalog: there is nothing to sign in to |
+| uses an identity provider | says to use the console on your own machine, signed in with `aip login`. Signing in from the hosted page is not built yet ([#55](https://github.com/zach-blumenfeld/aip/issues/55)) |
+
+Give the people who only look the read-only token. The page is as trusted as the address it is
+served from: the browser keeps the token for that origin, where any script the origin serves can
+read it, so host the page over HTTPS on a host you control, and do not share that origin with
+pages you do not trust. The server needs to be 0.10.0 or newer: the page asks it whose token
+it holds (`GET /whoami`).
+
+What was checked: the console's test suite builds the static folder with `--static`, serves it
+with a plain web server under a path of its own on another origin than the server, and opens
+every read page and the sign-in screen against a server with tokens, an open one and one with an
+identity provider. The Caddy configuration above was not run for this page.
+
 ### Tokens and what each can do
 
 A client proves who it is with a bearer token (`aip config server URL --token T`, or `AIP_TOKEN`;
-the console takes one on its server page). The server knows three kinds:
+the console on your machine takes one on its server page, a hosted one on its sign-in screen). The server knows three kinds:
 
 | Token | Where it is set | What it can do | How its runs are recorded |
 |---|---|---|---|

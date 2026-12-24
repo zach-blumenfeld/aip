@@ -8,9 +8,11 @@ import { RunPage, Runs } from "./views/History";
 import { Audit } from "./views/Audit";
 import { Server } from "./views/Server";
 import { useSyncExternalStore } from "react";
-import { signIn } from "./api/client";
-import { consoleConfig, isFolderMode } from "./api/console";
+import { SignInScreen, inCode } from "./views/SignIn";
+import { serverUrl, signIn, tokenSignIn } from "./api/client";
+import { NEEDS_LAUNCHER, consoleConfig, isFolderMode, isHosted } from "./api/console";
 import { rolesText, type SignInState } from "./api/signin.ts";
+import { allowsText, type TokenState } from "./api/token.ts";
 import { href, useRoute, type Route } from "./router";
 
 export function App() {
@@ -19,23 +21,66 @@ export function App() {
   // Nothing is held on an open server, one with tokens, or a folder: the header and the pages are as they were.
   const signedIn = useSyncExternalStore(signIn().subscribe, signIn().snapshot);
   const signedOut = !folder && signedIn.access !== null && signedIn.pass === null;
+  // A hosted page (aip#35) reads and nothing more, and signs in to a server with tokens itself: until the server
+  // knows who is calling, the sign-in screen stands in place of every page.
+  const hosted = isHosted();
+  const token = useSyncExternalStore(tokenSignIn().subscribe, tokenSignIn().snapshot);
+  const signInFirst = hosted && (signedIn.access !== null ? signedIn.pass === null : token.status !== "in" && token.status !== "open");
   return (
     <>
       <header>
         <a href={href({ page: "catalog" })}><strong>aip console</strong></a>
         <nav className="top-nav">
           <a href={href({ page: "catalog" })}>{folder ? "procedure" : "catalog"}</a>
-          {!folder && <a href={href({ page: "studio" })}>studio</a>}
-          <a href={href({ page: "run" })}>run</a>
+          {!folder && !hosted && <a href={href({ page: "studio" })}>studio</a>}
+          {!hosted && <a href={href({ page: "run" })}>run</a>}
           <a href={href({ page: "runs" })}>history</a>
           {!folder && <a href={href({ page: "audit" })}>audit</a>}
         </nav>
         {folder ? <span className="muted server-link" data-testid="console-target">folder {consoleConfig().folder}</span>
                 : <a className="muted server-link" data-testid="console-target" href={href({ page: "server" })}>{consoleConfig().server}</a>}
+        {hosted && <a className="status-tag read-only" data-testid="read-only" href={href({ page: "server" })} title={`${NEEDS_LAUNCHER.replaceAll("`", "")}: this page reads`}>read-only</a>}
         {!folder && signedIn.access !== null && signedIn.pass !== null && <SignedIn state={signedIn} />}
+        {hosted && signedIn.access === null && token.status === "in" && <SignedInWithToken state={token} />}
       </header>
-      <main>{folder ? <FolderPage route={route} /> : signedOut && route.page !== "server" ? <SignInNotice state={signedIn} /> : <ServerPage route={route} />}</main>
+      <main>
+        {folder ? <FolderPage route={route} />
+          : signInFirst ? <SignInScreen />
+          : signedOut && route.page !== "server" ? <SignInNotice state={signedIn} />
+          : hosted && (route.page === "run" || route.page === "studio") ? <NeedsLauncher />
+          : <ServerPage route={route} />}
+      </main>
+      {hosted && (
+        <footer className="muted small hosted-note" data-testid="hosted-note">
+          This page reads <code>{serverUrl()}</code>. {inCode(NEEDS_LAUNCHER)}: <code>npx aip-console --server {serverUrl()}</code>.
+        </footer>
+      )}
     </>
+  );
+}
+
+/** Whose token a hosted page signed in with and what it allows, as the server says (`GET /whoami`), and the way out. */
+function SignedInWithToken({ state }: { state: TokenState }) {
+  const allows = allowsText(state.who);
+  return (
+    <span className="muted signed-in" data-testid="signed-in">
+      <a href={href({ page: "server" })} title="whose token this browser sends, and what the server lets it do">
+        <span data-testid="signed-in-user">{state.who?.user ?? "signed in"}</span>
+        {allows && <> · <span data-testid="signed-in-allows">{allows}</span></>}
+      </a>
+      {" "}<button type="button" className="sign-out" data-testid="sign-out" onClick={() => tokenSignIn().signOut()}>sign out</button>
+    </span>
+  );
+}
+
+/** Where Run and the Studio would be on a hosted page: they run `aip` on the machine the console is started on. */
+function NeedsLauncher() {
+  return (
+    <p className="muted" data-testid="needs-launcher">
+      {inCode(NEEDS_LAUNCHER)}, where they run procedures with the <code>aip</code> command: <code>npx aip-console --server {serverUrl()}</code>.
+      This page reads the <a href={href({ page: "catalog" })}>catalog</a>, the <a href={href({ page: "runs" })}>runs</a> and
+      the <a href={href({ page: "audit" })}>audit</a> queries.
+    </p>
   );
 }
 
@@ -63,11 +108,6 @@ export function SignInNotice({ state }: { state: SignInState }) {
       <div className="actions"><button type="button" data-testid="sign-in-again" onClick={() => { void signIn().renew(); }}>Try again</button></div>
     </article>
   );
-}
-
-/** A sentence with its `commands` as code. */
-function inCode(sentence: string) {
-  return sentence.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : <span key={i}>{part}</span>));
 }
 
 function ServerPage({ route }: { route: Route }) {

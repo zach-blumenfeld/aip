@@ -4,8 +4,9 @@
 // pass, a short-lived token the provider signed, on every other call. The page never signs anyone in itself: it
 // asks a `PassSource` for the current pass, at start and again whenever a call answers 401, since a pass runs
 // out. The console on one's own machine has one source, the launcher (`GET /console/pass`, which asks `aip login
-// --pass`: the sign-in `aip login` keeps, renewed by the CLI). A page with no launcher behind it would plug in
-// another, a browser sign-in, behind the same two methods.
+// --pass`: the sign-in `aip login` keeps, renewed by the CLI). A hosted page has no launcher behind it (aip#35):
+// its source is `hostedPass` in api/client.ts, which has no pass to give until a browser sign-in is built behind
+// the same two methods.
 //
 // Who is signed in and with which AIP roles is asked of the server (`GET /whoami`), not read out of the pass:
 // which field of the pass holds the roles, and what each is mapped to, is the server's configuration.

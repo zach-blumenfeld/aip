@@ -18,6 +18,10 @@
 //   access-server.toml, access-store/ home-access/ work-access/
 //                    that server's config, its `[access]` naming the stand-in provider (AIP_E2E_ISSUER and
 //                    AIP_E2E_AUDIENCE, which playwright.config.ts sets), its store, and its console's CLI files
+//   hosted-server.toml, hosted-store/ home-hosted/ work-hosted/
+//                    the server with tokens the hosted console reads (hosted.spec.ts): its config, with zach's token
+//                    and a read-only one, asking loopback callers for a token too; its store; its client's files.
+//                    hosted/, the static console itself, is written later by `aip-console --static`
 // The diff spec reads the policy lines from e2e/aip.ts, which repeats them.
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -80,7 +84,7 @@ function replaced(file, from, to) {
 }
 
 rmSync(E2E, { recursive: true, force: true });
-for (const dir of ["bin", "store", "home", "work", "work-folder", "access-store", "home-access", "work-access"]) mkdirSync(path.join(E2E, dir), { recursive: true });
+for (const dir of ["bin", "store", "home", "work", "work-folder", "access-store", "home-access", "work-access", "hosted-store", "home-hosted", "work-hosted"]) mkdirSync(path.join(E2E, dir), { recursive: true });
 
 const aip = path.join(E2E, "bin", "aip");
 writeFileSync(aip, `#!/bin/sh\nexec uv run --quiet --project "${repo}" aip "$@"\n`);
@@ -118,5 +122,9 @@ if (!issuer || !audience) {
   process.exit(1);
 }
 writeFileSync(path.join(E2E, "access-server.toml"), `[access]\nissuer = ${JSON.stringify(issuer)}\naudience = ${JSON.stringify(audience)}\n`);
+
+// The tokens are e2e/aip.ts's (HOSTED_TOKEN, HOSTED_READ_TOKEN), made up for this harness.
+writeFileSync(path.join(E2E, "hosted-server.toml"),
+              `[server]\nlocalhost_open = false\nread_token = "e2e-token-read-only"\n\n[tokens]\nzach = "e2e-token-of-zach"\n`);
 
 console.log(`prepare: ${E2E} ready (aip from ${repo})`);

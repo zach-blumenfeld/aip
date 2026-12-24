@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, describe } from "../api/client";
-import { isFolderMode, localRun, localRuns } from "../api/console";
+import { isFolderMode, isHosted, localRun, localRuns } from "../api/console";
 import type { CatalogEntry, RunRecord, RunStatus, RunSummary } from "../api/types";
 import { bundleRef, href, navigate, type Route } from "../router";
 import { DraftBadge, ErrorSummary, Json, PauseSummary, RecordHistory, RecordSummary, when } from "./Record";
@@ -154,7 +154,7 @@ export function RunPage({ id }: { id: string }) {
         <span>status <strong data-testid="run-status" className={`run-${run.status}`}>{run.status}</strong></span>
         <span> · {run.history.length} {run.history.length === 1 ? "entry" : "entries"}</span>
         {!folder && <>{" · "}<a href={href({ page: "procedure", ref })}>procedure</a></>}
-        {!folder && run.revision && <>{" · "}<a href={href({ page: "run", ref })}>new run</a></>}
+        {!folder && !isHosted() && run.revision && <>{" · "}<a href={href({ page: "run", ref })}>new run</a></>}
       </p>
       <RecordSummary record={run} />
       {/* Drawn to the right the graph is wide: it takes the whole row and the record moves below (as does a graph

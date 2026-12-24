@@ -10,6 +10,9 @@ npx aip-console --server http://localhost:8000      # or a server by its address
 npx aip-console ./some-procedure-folder             # or one folder, with no server
 ```
 
+A team can also host it once, read-only, as static files at a shared address: `npx aip-console --static
+DIR --server URL` writes them ([Hosted, read-only](#hosted-read-only)).
+
 The package installs two commands, `aip-console` and `aip-inspector`, which are the same. The process
 serves the page on `http://localhost:4280/` (`--port`), and:
 
@@ -65,7 +68,8 @@ Routes are hash-based.
   beside its record.
 - `#/audit` the server's **audit queries** as lists, with their parameters as filters.
 - `#/server` the console's server, and a bearer token for this tab; on a server with an identity
-  provider, who is signed in and their AIP roles in place of the token.
+  provider, who is signed in and their AIP roles in place of the token; on a hosted page, whose token
+  the browser keeps, what it allows, and the way to sign out.
 
 ### A server with an identity provider
 
@@ -81,6 +85,56 @@ needs. With nobody signed in the page says to run `aip login`. This needs aip 0.
 The launcher answers loopback callers only, as it always has, and anything on this machine that can
 reach it can start runs as you; from 0.10 it can also read your pass. On a machine you share with
 people you do not trust, do not leave a console running.
+
+### Hosted, read-only
+
+The launcher answers loopback only, on purpose: its endpoints run `aip` on that machine. So a team
+with a shared server hosts the page instead, as static files with no process behind them:
+
+```
+npx aip-console --static ./site --server https://aip.example.com
+```
+
+writes the built page into `./site` with a `console.json` beside `index.html`, and serves nothing.
+Any web server can host the folder, under any path (the page's own files are linked relatively).
+
+```json
+{
+  "server": "https://aip.example.com"
+}
+```
+
+`server` is the AIP server as the browser reaches it: an `http(s)` address; a path on the page's own
+host (`"/api"`); or `""` (what `--static` writes with no `--server`), the page's own address, for a
+reverse proxy that serves the page and the server from one. The page reads the file when it opens, so
+changing the server is an edit to it, with no rebuild. That file is how the page knows it is hosted:
+it asks for `console.json` first, and the launcher answers `{"launcher": true}` there, which sends the
+page on to `GET /console/config` as before. The server has to let the page's origin call it
+(`allow_origins`), unless both are behind one address: aip's `docs/deploying.md`, "A hosted, read-only
+console", has both setups.
+
+What differs on a hosted page:
+
+- **It reads.** Run and the Studio are not in the header, the links to them are gone from a
+  procedure's and a run's page, pin and retire are not offered, and `#/run` and `#/studio` say that
+  they need `aip-console` on your own machine. The page calls no `/console/*` endpoint.
+- **Signing in is a screen of its own.** The page asks the server who it takes the caller for (`GET
+  /whoami`). A server with tokens refuses, and the page opens on the sign-in screen in place of every
+  page: a box for the token and nothing else. A token the server accepts opens the page that was
+  asked for; one it refuses stays on the screen with the server's sentence. An open server answers,
+  and the page opens on the catalog with nothing to sign in to.
+- **The browser remembers the token until you sign out** (`localStorage`, for the page's origin), so
+  a new tab or a reload does not ask again; "sign out" in the header forgets it, in every tab. A
+  token the server stops accepting is forgotten at the next call, and the screen says why. (The
+  console on your own machine is as it was: a token typed on the Server page, kept for the tab's
+  session.)
+- **The header says who is signed in and what the token allows**, as the server says (`GET /whoami`:
+  the token's name, and its scopes): `zach · may read, record runs and publish`, or `signed in ·
+  read only` for the read-only token, which has no name.
+- **On a server with an identity provider** the screen says to use the console on your own machine,
+  signed in with `aip login`: the hosted page cannot sign anyone in there yet (aip#55).
+
+It needs an aip server 0.10.0 or newer, for `GET /whoami` with a token's scopes.
 
 ### The step graph
 
@@ -213,7 +267,12 @@ under `.aip-e2e/`; the console against it; and the console on the first revision
 are for a server with an identity provider (`access.spec.ts`, the `access` project): a stand-in
 provider (`../tests/provider.py`, which signs passes with a key it makes and approves every sign-in as
 `zach`, a runner of `lending_*`), a second `aip server` whose config names it, and a console against
-that server whose `aip` keeps its sign-in in a config file under `.aip-e2e/`. Global
+that server whose `aip` keeps its sign-in in a config file under `.aip-e2e/`. Two more are
+for the hosted console (`hosted.spec.ts`, the `hosted` project): a third `aip server`, with tokens,
+which asks callers on this machine for one too, and `e2e/static.mjs`, a plain web server over the
+folder `aip-console --static` wrote, under a path of its own. Each process has a port of its own,
+which an environment variable moves (`e2e/aip.ts`: `AIP_E2E_PORT`, ..., `HOSTED_AIP_E2E_PORT`,
+`HOSTED_CONSOLE_E2E_PORT`). Global
 setup publishes the procedures. The CLI runs with its own `AIP_HOME` and no `AIP_CONFIG`, so nothing
 on your machine changes what the specs see.
 
@@ -226,7 +285,9 @@ and the diff, the run page (an agent that decides, a model that decides and a ch
 fires, a failing script and its retry, a loop, a loop at its cap, several tasks at once), history
 with its filters and the record of a run, drafts, the audit queries, and the launcher itself (an old
 `aip` on the PATH, `aip config`, the loopback guards). The `folder` project runs a folder with no
-server.
+server. The `hosted` project opens the hosted page: the sign-in screen with no token, a refused
+one, an accepted one, sign out and a new tab; that Run and the Studio are not offered; and every read
+page, with no call to a launcher.
 
 First time: `npx playwright install chromium`, or skip the download and drive an installed Google
 Chrome with `PLAYWRIGHT_CHANNEL=chrome npm run e2e`.

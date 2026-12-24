@@ -125,6 +125,38 @@ export function accessAip(args: string[], account?: { id: string; secret: string
   });
 }
 
+// ------------------------------------------------------------------ the hosted, read-only console (aip#35)
+
+/** A server with tokens that asks loopback callers for one too, as a server off this machine would, and the hosted
+ *  console: the folder `aip-console --static` writes, served by a plain web server (e2e/static.mjs) under a path
+ *  of its own, with no launcher. hosted.spec.ts. */
+export const HOSTED_AIP_PORT = Number(process.env.HOSTED_AIP_E2E_PORT ?? 8770);
+export const HOSTED_CONSOLE_PORT = Number(process.env.HOSTED_CONSOLE_E2E_PORT ?? 5177);
+export const HOSTED_SERVER = `http://localhost:${HOSTED_AIP_PORT}`;
+export const HOSTED_STORE = path.join(E2E, "hosted-store", "store.rl");
+/** The server's config, with its tokens (e2e/prepare.mjs writes it). */
+export const HOSTED_SERVER_CONFIG = path.join(E2E, "hosted-server.toml");
+export const HOSTED_WORKDIR = path.join(E2E, "work-hosted");
+/** The static folder, and the path the web server puts it under. */
+export const HOSTED_DIR = path.join(E2E, "hosted");
+export const HOSTED_PATH = "/team/console/";
+
+/** The server's tokens, made up here and repeated in e2e/prepare.mjs: zach's, which may do everything, and the
+ *  read-only one, which has no name. Nothing real accepts them. */
+export const HOSTED_TOKEN = "e2e-token-of-zach";
+export const HOSTED_READ_TOKEN = "e2e-token-read-only";
+export const HOSTED_USER = "zach";
+
+/** `aip <args>` against the server with tokens, as zach: the one JSON object or the text it prints. */
+export function hostedAip(args: string[], input?: unknown): string {
+  return execFileSync(path.join(BIN, "aip"), args, {
+    cwd: HOSTED_WORKDIR,
+    env: { ...process.env, ...CLI_ENV, AIP_HOME: path.join(E2E, "home-hosted"), AIP_SERVER: HOSTED_SERVER, AIP_TOKEN: HOSTED_TOKEN, AIP_AGENT: "e2e" },
+    input: input === undefined ? undefined : JSON.stringify(input),
+    encoding: "utf8",
+  });
+}
+
 type Json = Record<string, unknown>;
 
 /** `aip run <target>` with the inputs on stdin: the one JSON object it prints. */

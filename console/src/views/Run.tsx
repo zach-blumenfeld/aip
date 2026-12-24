@@ -166,7 +166,7 @@ function Console({ reference, studio = false }: { reference?: string; studio?: b
         <span>status <strong data-testid="run-status" className={`run-${status}`}>{status}</strong></span>
         {runId && <span> · run <a href={href({ page: "run-detail", id: runId })}><code data-testid="run-id">{runId}</code></a></span>}
         {recorded !== undefined && <span data-testid="run-recorded" data-recorded={String(recorded)}> · {recorded ? "recorded" : "not recorded (the server did not take it)"}</span>}
-        <span className="muted"> · aip {consoleConfig().aip.version} on this machine, in <code data-testid="run-workdir">{record?.workdir ?? consoleConfig().workdir}</code>, as agent <code data-testid="run-agent">{studio ? "studio" : "console"}</code>, session <code data-testid="session-id">{sessionId()}</code></span>
+        <span className="muted"> · aip {consoleConfig().aip?.version} on this machine, in <code data-testid="run-workdir">{record?.workdir ?? consoleConfig().workdir}</code>, as agent <code data-testid="run-agent">{studio ? "studio" : "console"}</code>, session <code data-testid="session-id">{sessionId()}</code></span>
         {(steps.length > 0 || outcome) && !running && <> · <button type="button" onClick={reset}>new run</button></>}
       </p>
 

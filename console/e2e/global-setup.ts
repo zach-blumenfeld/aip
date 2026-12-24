@@ -1,4 +1,4 @@
-import { AGENT, BILLING, DYNAMIC, FIRST_REVISION_DIR, FIXED, HR, LENDING, PUBLISHER, SECOND_REVISION_DIR, TRIAGE, accessAip, aip, folderOf, teamFolder } from "./aip";
+import { AGENT, BILLING, DYNAMIC, FIRST_REVISION_DIR, FIXED, HR, LENDING, PUBLISHER, SECOND_REVISION_DIR, TRIAGE, accessAip, aip, folderOf, hostedAip, teamFolder } from "./aip";
 
 // Runs after Playwright has started the servers (and e2e/prepare.mjs has written the folders). Publishing
 // merges a bundle by its id, so the same folder always lands on the same revision: v1 then v2 fixes which
@@ -20,5 +20,11 @@ export default async function globalSetup(): Promise<void> {
   for (const name of [...LENDING, HR]) {
     const out = accessAip(["publish", teamFolder(name)], PUBLISHER).trim();
     if (!out.startsWith(`${name}@1`)) throw new Error(`publishing ${name} as the service account should have printed ${name}@1…, and printed:\n${out}`);
+  }
+
+  // The server with tokens, which the hosted console reads: zach's token publishes a procedure with two revisions.
+  for (const [folder, expected] of [[FIRST_REVISION_DIR, `${AGENT}@1`], [SECOND_REVISION_DIR, `${AGENT}@2`]]) {
+    const out = hostedAip(["publish", folder]).trim();
+    if (!out.startsWith(expected)) throw new Error(`publishing ${folder} with zach's token should have printed ${expected}…, and printed:\n${out}`);
   }
 }
