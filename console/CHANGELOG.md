@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The Audit page says which procedures an answer covers** when the server says the caller may audit only some of what was asked (aip 0.10.0, aip#55: a server with an identity provider sends `X-AIP-Covered`), under the query: "Covers `lending_loan_review`, `lending_refund`: the procedures asked about that you may audit." A query the caller's roles do not allow shows the server's sentence, naming the role it needs.
 
 ### Changed
+- **The chat model has no default** (aip 0.10.0). `aip agent` no longer assumes a provider or a model name, so the Studio's Settings show the chat model's endpoint, model name and key as each is: set, or "not set". The chat is closed until all three are set and says which are missing, and a run "the model answers" says the same on the run console. The list of providers under the fields no longer has an entry called the default and no longer names a model: picking Anthropic, Gemini, Ollama or OpenAI fills in the endpoint's address, nothing is picked to begin with, any other Chat Completions endpoint can be typed, and the model's name is always yours to type. If you had set only a key, add the endpoint and the model's name there, or with `aip config agent --model-uri URL --model-name NAME`.
 - **The page's own files are linked relatively** (`./assets/...`), so the same build serves from the launcher and from any path of a web server.
 
 ### Removed

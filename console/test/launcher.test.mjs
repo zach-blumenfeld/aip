@@ -44,18 +44,22 @@ test("the models `aip config` names, for the Studio's settings: where, which, wh
   const none = "server: none (runs are not recorded; ...)\n" +
     "decision model: none (a Decide fails the run with no_decision_model; run `aip config --decision-model-key KEY`, ...)\n" +
     "batch: 10\nscript timeout: 300 seconds per script\n" +
-    "agent:\n  model uri:   https://api.anthropic.com/v1\n  model name:  claude-opus-5-5\n" +
-    "  model key:   none (`aip agent` refuses to start; `aip config agent --model-key KEY` (...))\n";
+    "agent:\n  model uri:   none\n  model name:  none\n  model key:   none\n" +
+    "  `aip agent` refuses to start: its model uri, model name and model key are not set: `aip config agent ...`\n";
+  // the chat model has no default: what `aip config` shows as `none` is not set
   assert.deepEqual(parseModels(none), {
-    agent: { endpoint: "https://api.anthropic.com/v1", model: "claude-opus-5-5", key: false, source: null },
+    agent: { endpoint: null, model: null, key: false, source: null },
     decision: null,
   });
+  const keyOnly = "agent:  (from /home/x/.aip/config.json)\n  model uri:   none\n  model name:  none\n  model key:   set\n" +
+    "  `aip agent` refuses to start: its model uri and model name are not set: `aip config agent --model-uri URL --model-name NAME`, ...\n";
+  assert.deepEqual(parseModels(keyOnly).agent, { endpoint: null, model: null, key: true, source: "/home/x/.aip/config.json" });
   const file = "decision model: https://api.typesafe.ai  (TypeSafe's, the default)  key: set  (from /home/x/.aip/config.json)\n" +
     "batch: 10\nscript timeout: 300 seconds per script\n" +
-    "agent:  (from /home/x/.aip/config.json)\n  model uri:   https://api.anthropic.com/v1\n  model name:  claude-opus-5-5\n" +
+    "agent:  (from /home/x/.aip/config.json)\n  model uri:   https://api.example.com/v1\n  model name:  some-model\n" +
     "  model key:   set\n";
   assert.deepEqual(parseModels(file), {
-    agent: { endpoint: "https://api.anthropic.com/v1", model: "claude-opus-5-5", key: true, source: "/home/x/.aip/config.json" },
+    agent: { endpoint: "https://api.example.com/v1", model: "some-model", key: true, source: "/home/x/.aip/config.json" },
     decision: { endpoint: "https://api.typesafe.ai", model: null, key: true, source: "/home/x/.aip/config.json" },
   });
   const env = "decision model: http://127.0.0.1:8  key: none  (from AIP_DECISION_MODEL)\n" +

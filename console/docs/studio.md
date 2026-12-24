@@ -131,11 +131,12 @@ working directory.
 ## Settings
 
 The chat model, the one `aip agent` asks, which answers the chat's runs and a run the model drives
-(endpoint, key, model name, with a line per provider: Anthropic, OpenAI, Gemini, Ollama), written with
+(endpoint, model name, key: all three are needed and none has a default; a list of providers, Anthropic, Gemini,
+Ollama and OpenAI, fills in the endpoint's address when one is picked, and the model's name is always typed), written with
 `aip config agent --model-uri/--model-name/--model-key`, and the decision model, written with `aip config`, both through the console's process
 (`POST /console/settings`). A key is never sent back to the page, only whether one is set. A model
 the environment sets (`AIP_AGENT_MODEL_URI`, `AIP_AGENT_MODEL_NAME`, `AIP_AGENT_MODEL_KEY`) says so,
-since the environment wins over the file. With no key for it the chat is closed and says why; the
+since the environment wins over the file. With its endpoint, its name or its key not set the chat is closed and says which; the
 graph and the forms still work.
 
 ## Where things are

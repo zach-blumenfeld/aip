@@ -10,7 +10,7 @@
 
 import { useRef, useState, type DragEvent } from "react";
 import { describe } from "../api/client";
-import { runCli, type CliCall, type ModelSettings, type Outcome, type Paused } from "../api/console";
+import { chatModelLacks, runCli, type CliCall, type ModelSettings, type Outcome, type Paused } from "../api/console";
 import { diffLines, type LineOp } from "../diff/lines";
 import { modelWords, questionsOf, scriptsWritten, stepWords } from "../studio/chat.ts";
 import { collect } from "../run/answers";
@@ -74,7 +74,8 @@ export function StudioChat({ host, next, settings, documents, busy, setBusy }: P
   const [problem, setProblem] = useState<string | null>(null);
   const seq = useRef(0);
 
-  const noModel = settings !== null && !settings.agent?.key;
+  const lacks = settings === null ? [] : chatModelLacks(settings.agent);
+  const noModel = lacks.length > 0;
   // A run waiting on the person: the next message waits until it is answered.
   const waiting = turns.some((t) => t.status === "paused");
   const update = (id: number, change: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id ? change(t) : t)));
@@ -166,7 +167,7 @@ export function StudioChat({ host, next, settings, documents, busy, setBusy }: P
       )}
       {noModel && (
         <p className="boundary" data-testid="studio-no-model">
-          The chat needs a model to answer the runs&apos; steps (<code>aip config agent</code>): set its key under Settings. The model is what reads the documents and writes the procedure.
+          The chat needs a model to answer the runs&apos; steps (<code>aip config agent</code>), and none is assumed: set its {lacks.join(", ")} under Settings. The model is what reads the documents and writes the procedure.
         </p>
       )}
       {waiting && <p className="muted small" data-testid="studio-waiting">Answer the question above first: the run waits for it.</p>}

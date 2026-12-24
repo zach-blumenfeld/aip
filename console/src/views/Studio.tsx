@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describe, filesOf, graphOf, sourceOf } from "../api/client";
 import {
-  modelSettings, saveModelSettings, studioCheck, studioDocuments, studioOpen, studioRead, studioSave, studioUndo, STUDIO_PERSON,
+  chatModelLacks, modelSettings, saveModelSettings, studioCheck, studioDocuments, studioOpen, studioRead, studioSave, studioUndo, STUDIO_PERSON,
   type ModelSettings, type ModelSettingsChange, type StudioCheck, type StudioSaved,
 } from "../api/console";
 import type { Graph } from "../graph/bundle.ts";
@@ -500,12 +500,14 @@ function Diagnostics({ check }: { check: StudioCheck }) {
   );
 }
 
-/** Where to get the chat model's endpoint, one line per provider; any Chat Completions endpoint works. */
+/** Endpoints to start from, in alphabetical order: picking one fills the endpoint's address and nothing else. None is
+ *  picked to begin with and none is a default; the model's name is always typed, since a name kept here goes stale. Any
+ *  Chat Completions endpoint works, listed or not. */
 const PROVIDERS = [
-  ["Anthropic (the default)", "https://api.anthropic.com/v1", "claude-opus-5-5"],
-  ["OpenAI", "https://api.openai.com/v1", "a model name from your account"],
-  ["Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "a Gemini model name"],
-  ["Ollama, on this machine", "http://localhost:11434/v1", "a model you have pulled"],
+  ["Anthropic", "https://api.anthropic.com/v1"],
+  ["Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"],
+  ["Ollama, on this machine", "http://localhost:11434/v1"],
+  ["OpenAI", "https://api.openai.com/v1"],
 ];
 
 /** The chat model (`aip config agent`) and the decision model (`aip config`), written through the launcher. A key is
@@ -526,15 +528,19 @@ function Settings({ settings, onSaved }: { settings: ModelSettings | null; onSav
       <fieldset>
         <legend>the chat model <span className="muted small">answers the steps of the chat&apos;s runs and of a run the model drives (<code>aip config agent</code>, the model <code>aip agent</code> asks)</span></legend>
         <p className="small muted" data-testid="settings-agent">
-          {settings?.agent ? <>now: <code>{settings.agent.endpoint}</code>, <code>{settings.agent.model}</code>, key {settings.agent.key ? "set" : "not set"}</> : "none set"}
+          {settings?.agent
+            ? <>now: endpoint {settings.agent.endpoint ? <code>{settings.agent.endpoint}</code> : "not set"}, model {settings.agent.model ? <code>{settings.agent.model}</code> : "not set"}, key {settings.agent.key ? "set" : "not set"}{chatModelLacks(settings.agent).length > 0 && <>. The chat needs all three, and none is assumed</>}</>
+            : "none set"}
           {fromEnv(settings?.agent) && <> — set by the environment ({settings!.agent!.source}), which wins over what is saved here</>}
         </p>
-        <label className="form-row">endpoint <input type="url" placeholder={settings?.agent?.endpoint ?? PROVIDERS[0][1]} value={form.agent_model_uri ?? ""} onChange={(e) => set("agent_model_uri", e.target.value)} /></label>
-        <label className="form-row">model <input type="text" placeholder={settings?.agent?.model ?? PROVIDERS[0][2]} value={form.agent_model_name ?? ""} onChange={(e) => set("agent_model_name", e.target.value)} /></label>
+        <label className="form-row">endpoint <input type="url" placeholder={settings?.agent?.endpoint ?? "the address of an OpenAI Chat Completions endpoint, ending in /v1 for most"} value={form.agent_model_uri ?? ""} onChange={(e) => set("agent_model_uri", e.target.value)} data-testid="settings-agent-endpoint" /></label>
+        <label className="form-row">model <input type="text" placeholder={settings?.agent?.model ?? "a model's name, as the endpoint lists it"} value={form.agent_model_name ?? ""} onChange={(e) => set("agent_model_name", e.target.value)} data-testid="settings-agent-model" /></label>
         <label className="form-row">key <input type="password" autoComplete="off" placeholder={settings?.agent?.key ? "set; type to replace it" : "the provider's API key"} value={form.agent_model_key ?? ""} onChange={(e) => set("agent_model_key", e.target.value)} data-testid="settings-agent-key" /></label>
-        <ul className="small muted">
-          {PROVIDERS.map(([who, url, model]) => <li key={who}>{who}: <code>{url}</code>, {model}</li>)}
-        </ul>
+        <p className="small muted" data-testid="settings-agent-presets">
+          fill in the endpoint of:{" "}
+          {PROVIDERS.map(([who, url], i) => <span key={who}>{i ? ", " : ""}<button type="button" className="linkish" title={url} onClick={() => set("agent_model_uri", url)}>{who}</button></span>)}
+          . Any endpoint that speaks OpenAI Chat Completions works; the model&apos;s name is yours to type.
+        </p>
       </fieldset>
       <fieldset>
         <legend>decision model <span className="muted small">answers the procedures&apos; Decide steps</span></legend>

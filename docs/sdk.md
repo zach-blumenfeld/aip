@@ -115,8 +115,10 @@ raises `aip.chat.ChatError`, the run left where it was. Without a server, `"assi
 ships. `session` defaults to `AIP_SESSION`, else a
 new id (`aip.agent_session`, `aip.new_session`). It returns what the run came to, `Done` or
 `Paused`, and a run that fails raises `RunError`, as `run` does. It raises `NoAgentModel`
-(`invalid_input`) before anything runs when no model key is configured (`aip config agent
---model-key KEY`, `AIP_AGENT_MODEL_KEY`); `chat()` is that model, a callable from messages to a
+(`invalid_input`) before anything runs when the model's endpoint, its name or its key is not
+configured (`aip config agent --model-uri URL --model-name NAME --model-key KEY`, or
+`AIP_AGENT_MODEL_URI`, `AIP_AGENT_MODEL_NAME`, `AIP_AGENT_MODEL_KEY`; none has a default), naming
+the ones missing; `chat()` is that model, a callable from messages to a
 completion, and `aip.Client(agent_chat=...)` injects one in tests. The runtime itself never calls
 a chat model. `answer(run, *, agent=None, session=None, on_event=None, on_step=None)` is `aip agent
 --answer`: that model answers the one pause a run of any procedure waits at, with the same call,
@@ -171,7 +173,7 @@ catalog reference still runs from the bundle cache.
 | `login(say=print)` | `{"server", "issuer", "user", "expires"}` once the person has signed in: the device flow against the server's identity provider, with `say` told the address to open and the code to enter; the pass and its renewal token go in the per-user config. `None` when the server has no identity provider | `aip login` |
 | `logout()` | `True` when a sign-in for the server was forgotten, `False` when there was none | `aip logout` |
 | `current_pass()` | the pass a call carries now, renewed if it was about to run out, or `None` when nobody is signed in; for a program that calls the server itself | `aip login --pass` |
-| `aip.settings()`, `aip.configure(server, token, decision_model, decision_model_key, batch, clear, *, script_timeout)` | `Settings`: `server` (the URL), `local` (it is this machine's, started on demand), `token_set`, `decision_model_endpoint`, `decision_model_key_set`, `decision_model_configured`, `batch`, `script_timeout` (seconds, None for no cap), `signed_in` and `user` (whether a sign-in is kept for the server, and whose), `service_account` (`AIP_CLIENT_ID` when it and `AIP_CLIENT_SECRET` are set), and `aip agent`'s `agent_model_endpoint`, `agent_model`, `agent_configured` (the secrets are on it but never in its text) | `aip config` |
+| `aip.settings()`, `aip.configure(server, token, decision_model, decision_model_key, batch, clear, *, script_timeout)` | `Settings`: `server` (the URL), `local` (it is this machine's, started on demand), `token_set`, `decision_model_endpoint`, `decision_model_key_set`, `decision_model_configured`, `batch`, `script_timeout` (seconds, None for no cap), `signed_in` and `user` (whether a sign-in is kept for the server, and whose), `service_account` (`AIP_CLIENT_ID` when it and `AIP_CLIENT_SECRET` are set), and `aip agent`'s `agent_model_endpoint` and `agent_model` (None when not set: neither has a default), `agent_configured` (all three are set) and `agent_missing` (the secrets are on it but never in its text) | `aip config` |
 | `aip.configure_agent(model_uri, model_name, model_key)` | `Settings`; an argument left None is unchanged, an empty string forgets it | `aip config agent` |
 
 Records from the server keep the object as sent in `data`, which is what the CLI prints under

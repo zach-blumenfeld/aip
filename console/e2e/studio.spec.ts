@@ -285,4 +285,11 @@ test("settings: the model that answers the chat's runs (`aip config agent`), nev
   await expect(model).toContainText("set by the environment");
   await expect(model).toContainText("AIP_AGENT_MODEL_KEY");
   await expect(page.getByTestId("studio-settings")).not.toContainText("e2e");     // the stand-in's key
+  // no endpoint is assumed: the list fills the endpoint's address when one is picked, and never the model's name
+  const presets = page.getByTestId("settings-agent-presets");
+  await expect(presets).not.toContainText("default");
+  await expect(page.getByTestId("settings-agent-endpoint")).toHaveValue("");
+  await presets.getByRole("button", { name: "OpenAI" }).click();
+  await expect(page.getByTestId("settings-agent-endpoint")).toHaveValue("https://api.openai.com/v1");
+  await expect(page.getByTestId("settings-agent-model")).toHaveValue("");
 });

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, describe, graphOf } from "../api/client";
 import {
-  cancelCli, consoleConfig, describeProcedure, folderGraph, isFolderMode, localRun, modelSettings, runCli, sessionId,
+  cancelCli, chatModelLacks, consoleConfig, describeProcedure, folderGraph, isFolderMode, localRun, modelSettings, runCli, sessionId,
   type CliCall, type Failed, type ModelSettings, type Outcome, type Paused, type StepEvent,
 } from "../api/console";
 import type { CatalogEntry, Description, RunRecord, Task } from "../api/types";
@@ -253,6 +253,7 @@ function HowToRun({ agents, settings, driven, person, busy, onDriven, onPerson }
   onDriven: (driven: boolean) => void; onPerson: (person: string[]) => void;
 }) {
   const model = settings?.agent;
+  const lacks = chatModelLacks(model);
   const toggle = (name: string, on: boolean) => onPerson(on ? [...new Set([...person, name])] : person.filter((h) => h !== name));
   return (
     <section className="pause" data-testid="run-how" data-mode={driven ? "agent" : "run"}>
@@ -270,7 +271,9 @@ function HowToRun({ agents, settings, driven, person, busy, onDriven, onPerson }
       {driven && (
         <>
           <p className="muted small" data-testid="run-how-model">
-            {model ? <>the model: <code>{model.model}</code> at <code>{model.endpoint}</code>{model.key ? "" : ", with no key set: set one in the Studio's Settings or with `aip config agent --model-key`"}</> : "the model: not known"}
+            {!model ? "the model: not known" : lacks.length > 0
+              ? <>the model: its {lacks.join(", ")} {lacks.length === 1 ? "is" : "are"} not set, and none is assumed: set {lacks.length === 1 ? "it" : "them"} in the Studio&apos;s Settings or with <code>aip config agent</code></>
+              : <>the model: <code>{model.model}</code> at <code>{model.endpoint}</code></>}
           </p>
           {agents.length === 0
             ? <p className="muted small">It has no Task_Agent step: nothing for a model or a person to answer.</p>

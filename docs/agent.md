@@ -55,7 +55,7 @@ answers next. The loop catches refusals and nothing else: the endpoint failing (
 leaves the run where it was and reaches the caller.
 
 ```
-aip config agent --model-key KEY          # Anthropic's endpoint and claude-opus-5-5 by default
+aip config agent --model-uri https://api.example.com/v1 --model-name <model> --model-key KEY   # your provider's endpoint, a model it serves, your key
 aip agent "count the lines mentioning refund in each .txt file in ./notes"
 #   aip: session: agent-20261112-101500-3f2a (`export AIP_SESSION=agent-20261112-101500-3f2a` to continue it)
 aip agent --session agent-20261112-101500-3f2a "the notes are in ./meeting-notes"   # your reply to its question
@@ -70,7 +70,9 @@ there, the error object on stdout, exit 1, and the run waits where it was. The s
 to stderr first. `--progress` prints the run's own step lines as they are written (the client's
 `on_step`, which `run` and `resume` use when a call names none); the agent adds none of its own. The model, endpoint and key come from `aip config agent` (`--model-uri`,
 `--model-name`, `--model-key`; `AIP_AGENT_MODEL_URI`, `AIP_AGENT_MODEL_NAME`,
-`AIP_AGENT_MODEL_KEY`); any endpoint with the OpenAI Chat Completions shape works.
+`AIP_AGENT_MODEL_KEY`); any endpoint with the OpenAI Chat Completions shape works. All three are
+yours to choose and none has a default: with one missing, `aip agent` refuses before anything runs
+and names the ones to set.
 
 **A model that thinks spends the reply on it.** Each call asks for at most 64000 tokens
 (`aip.chat.COMPLETION_TOKENS`), and the request carries `model`, `messages` and `max_tokens` and

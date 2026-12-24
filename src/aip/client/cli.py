@@ -284,8 +284,9 @@ def agent_command(argv: list[str]) -> int:
                     "for you. Prints where assist's run stopped, as `aip run` does, with the session; run it again in that "
                     "session (--session ID, or AIP_SESSION) to answer the question: the text is your reply, and what was "
                     "asked comes from the record. Every run it starts is recorded as agent `agent` in the session "
-                    "(`aip runs --session ID`). Needs `aip config agent --model-key KEY` (or AIP_AGENT_MODEL_KEY); aip "
-                    "calls no chat model otherwise (docs/agent.md).")
+                    "(`aip runs --session ID`). Needs a chat model, which has no default: `aip config agent --model-uri URL "
+                    "--model-name NAME --model-key KEY` (or AIP_AGENT_MODEL_URI, AIP_AGENT_MODEL_NAME and "
+                    "AIP_AGENT_MODEL_KEY); aip calls no chat model otherwise (docs/agent.md).")
     parser.add_argument("text", metavar="task", nargs="?", help="what is to be done; in a session that asked you something, your reply")
     parser.add_argument("--session", default=None, metavar="ID", help="the session: continue it, or start it under this id "
                         "(default AIP_SESSION, else a new one); with --answer, the session the answer is recorded in")
@@ -698,20 +699,19 @@ def config_command(argv: list[str]) -> int:
 
 
 def config_agent_command(argv: list[str]) -> int:
-    from aip.client.config import DEFAULT_AGENT_MODEL_NAME, DEFAULT_AGENT_MODEL_URI
     from aip.sdk import configure_agent, settings
 
     parser = argparse.ArgumentParser(
         prog="aip config agent", description="The chat model `aip agent` asks at each pause of the runs it drives. With no "
-        "arguments, show it. aip calls no chat model except in `aip agent`. AIP_AGENT_MODEL_URI, AIP_AGENT_MODEL_NAME and "
+        "arguments, show it. `aip agent` needs all three, the endpoint, the model's name and the key: none has a default. "
+        "aip calls no chat model except in `aip agent`. AIP_AGENT_MODEL_URI, AIP_AGENT_MODEL_NAME and "
         "AIP_AGENT_MODEL_KEY override the file.")
     parser.add_argument("--model-uri", default=None, metavar="URL",
-                        help=f"an OpenAI Chat Completions endpoint, POST {{URL}}/chat/completions (default {DEFAULT_AGENT_MODEL_URI}, "
-                             "Anthropic's; https://api.openai.com/v1, Gemini's, Ollama's and others serve the same shape; an "
-                             "empty string forgets it)")
+                        help="an OpenAI Chat Completions endpoint, POST {URL}/chat/completions, the shape most providers and local "
+                             "servers answer; no default; an empty string forgets it")
     parser.add_argument("--model-name", default=None, metavar="NAME",
-                        help=f"the model to ask for (default {DEFAULT_AGENT_MODEL_NAME}); the record keeps the id the endpoint "
-                             "reports in its reply")
+                        help="the model to ask for, as the endpoint names it; no default; the record keeps the id the endpoint "
+                             "reports in its reply; an empty string forgets it")
     parser.add_argument("--model-key", default=None, metavar="KEY",
                         help="the endpoint's API key, sent as a bearer token; never printed; an empty string forgets it")
     args = parser.parse_args(argv)

@@ -2,7 +2,30 @@
 
 ## 0.9 to 0.10
 
-Procedures, bundles and stores from 0.9 work as they are. One thing is gone:
+Procedures, bundles and stores from 0.9 work as they are. One setting lost its defaults and one
+thing is gone.
+
+**`aip agent` has no default chat model.** In 0.9 a key was enough: `aip config agent --model-key
+KEY` asked `claude-opus-5-5` at `https://api.anthropic.com/v1`. `aip agent` speaks to any endpoint
+with the OpenAI Chat Completions shape, so 0.10 assumes no provider and no model: the endpoint, the
+model's name and the key are all yours to set, and with one missing `aip agent`, `aip agent
+--answer`, `Client.ask` and the MCP tool `agent` refuse before anything runs (`invalid_input`),
+naming the ones missing. If you set only a key, name the other two once:
+
+```bash
+aip config agent --model-uri URL --model-name NAME      # the key you set is kept
+aip config agent                                        # shows all three; `none` for one not set
+```
+
+To keep exactly what 0.9 used, the values are `--model-uri https://api.anthropic.com/v1
+--model-name claude-opus-5-5`; a newer model of the same provider, or another provider, is a
+different name or address there. `AIP_AGENT_MODEL_URI` and `AIP_AGENT_MODEL_NAME` do the same from
+the environment, which an MCP client's `env` block must now carry beside `AIP_AGENT_MODEL_KEY`.
+In the SDK, `Settings.agent_model_endpoint` and `Settings.agent_model` are `None` when not set,
+`agent_configured` is true only with all three, and `aip.client.config`'s
+`DEFAULT_AGENT_MODEL_URI` and `DEFAULT_AGENT_MODEL_NAME` are gone. The console's Studio shows the
+same three under Settings.
+
 
 **Audit queries stored on the server.** `aip audit --save NAME --cypher '...'` and `--delete`,
 `PUT` and `DELETE /audit/{name}`, and the SDK's `Client.save_audit` and `Client.delete_audit` are

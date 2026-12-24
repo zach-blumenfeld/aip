@@ -176,15 +176,17 @@ function configuredServer(bin) {
 }
 
 /** The models `aip config` names, read: `{agent, decision}`. `agent` is the `agent:` block (the chat model `aip agent`
- *  answers pauses with, and the console's driven runs: `{endpoint, model, key, source}`, `source` null when nothing is
- *  set and the defaults show), or null when the block is missing; `decision` the `decision model:` line, or null when
+ *  answers pauses with, and the console's driven runs: `{endpoint, model, key, source}`; `endpoint` and `model` are null
+ *  where `aip config` shows `none`, since neither has a default, and `source` is null when nothing is set), or null
+ *  when the block is missing; `decision` the `decision model:` line, or null when
  *  none is configured. `key` says whether one is set; `aip config` never prints a key, so neither does this. */
 export function parseModels(text) {
   const t = text ?? "";
   const agent = /^agent:(?:[ \t]+\(from ([^)\n]*)\))?[ \t]*\n[ \t]+model uri:[ \t]+(\S+)[ \t]*\n[ \t]+model name:[ \t]+(\S+)[ \t]*\n[ \t]+model key:[ \t]+(set|none)/m.exec(t);
   const decision = /^decision model: (\S+)(?:\s+\(TypeSafe's, the default\))?\s+key: (set|none)\s+\(from ([^)]*)\)/m.exec(t);
+  const set = (v) => (v === "none" ? null : v);
   return {
-    agent: agent ? { endpoint: agent[2], model: agent[3], key: agent[4] === "set", source: agent[1] ?? null } : null,
+    agent: agent ? { endpoint: set(agent[2]), model: set(agent[3]), key: agent[4] === "set", source: agent[1] ?? null } : null,
     decision: decision ? { endpoint: decision[1], model: null, key: decision[2] === "set", source: decision[3] } : null,
   };
 }
@@ -265,7 +267,7 @@ export function nextOf(outcome, person, asked = null, answers = 0) {
       const { gave_up: reason, ...paused } = outcome;
       return { final: { ...paused, answerer: { person: false, reason } } };
     }
-    // `aip agent --answer` could not start (no key, a bad run id): the run still waits where it was.
+    // `aip agent --answer` could not start (no chat model set, a bad run id): the run still waits where it was.
     if (outcome && "error" in outcome && !outcome.run_id) {
       return { final: { ...asked, answerer: { person: false, reason: outcome.message ?? String(outcome.error) } } };
     }

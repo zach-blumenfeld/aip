@@ -285,7 +285,7 @@ The skill runs `make_procedure`, which has the agent write the folder and compil
 ### Optional
 
 - `aip config --decision-model-key KEY` with a [TypeSafe](https://typesafe.ai) key lets `Decide` steps run: a decision model answers their questions, and each answer carries a confidence a route can check ([Decision Models](#decision-models)). The `billing-support` example uses one.
-- `aip config agent --model-key KEY` lets `aip agent "<task>"` hand a whole task to a chat model that finds, runs or builds a procedure for it ([`docs/agent.md`](docs/agent.md)).
+- `aip config agent --model-uri URL --model-name NAME --model-key KEY`, a chat model of your choosing, lets `aip agent "<task>"` hand a whole task to a chat model that finds, runs or builds a procedure for it ([`docs/agent.md`](docs/agent.md)).
 
 ### Other ways to install
 

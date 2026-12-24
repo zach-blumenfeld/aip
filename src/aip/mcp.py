@@ -360,7 +360,7 @@ def build(client: Client | None = None, *, agent: str | None = None, session: st
         started (the `session` of an earlier reply): `task` is then the person's reply to that
         note. Returns what `run` returns for assist's run, `done` with its `result` (`note`),
         `paused` when the model's answer would not hold, or an error, with the `session`; every
-        run is recorded as agent `agent`; refused when no chat model is configured on this server."""
+        run is recorded as agent `agent`; refused when no chat model is configured on this server (its endpoint, name and key: none has a default)."""
         from aip.sdk import new_session
 
         session = session or new_session()

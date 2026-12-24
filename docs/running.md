@@ -33,9 +33,10 @@ decision model: none (a Decide fails the run with no_decision_model; run `aip co
 batch: 10
 script timeout: 300 seconds per script
 agent:
-  model uri:   https://api.anthropic.com/v1
-  model name:  claude-opus-5-5
-  model key:   none (`aip agent` refuses to start; `aip config agent --model-key KEY` (and `--model-uri URL --model-name NAME` for an endpoint other than Anthropic's), or AIP_AGENT_MODEL_KEY)
+  model uri:   none
+  model name:  none
+  model key:   none
+  `aip agent` refuses to start: its model uri, model name and model key are not set: `aip config agent --model-uri URL --model-name NAME --model-key KEY`, or AIP_AGENT_MODEL_URI, AIP_AGENT_MODEL_NAME and AIP_AGENT_MODEL_KEY
 ```
 
 The file is `~/.config/aip/config.json` (`AIP_CONFIG` moves it). Each setting has an
@@ -49,7 +50,7 @@ environment variable that overrides the file for one command:
 | the decision model's key | `--decision-model-key KEY` | `AIP_DECISION_MODEL_KEY` | none: a `Decide` fails the run |
 | `For` passes run at once | `--batch N` | `AIP_BATCH` | 10 |
 | seconds one script may run | `--script-timeout N` (`0` or `none`: no cap) | `AIP_SCRIPT_TIMEOUT` | 300 |
-| the chat model `aip agent` asks | `agent --model-uri URL --model-name NAME --model-key KEY` | `AIP_AGENT_MODEL_URI`, `AIP_AGENT_MODEL_NAME`, `AIP_AGENT_MODEL_KEY` | `https://api.anthropic.com/v1`, `claude-opus-5-5`, no key |
+| the chat model `aip agent` asks | `agent --model-uri URL --model-name NAME --model-key KEY` | `AIP_AGENT_MODEL_URI`, `AIP_AGENT_MODEL_NAME`, `AIP_AGENT_MODEL_KEY` | none: `aip agent` needs all three |
 
 An empty string forgets a setting (`aip config --decision-model-key ""`); `aip config --clear`
 forgets them all. Keys are never printed. `aip config server local` records runs on this
@@ -258,13 +259,14 @@ answering every pause. It drives the `assist` procedure from outside the run, as
 with `aip run` and `aip resume`:
 
 ```
-aip config agent --model-key KEY
+aip config agent --model-uri https://api.example.com/v1 --model-name <model> --model-key KEY
 aip agent "count the lines mentioning refund in each .txt file in ./notes"
 aip agent --session ID "the notes are in ./meeting-notes"   # the reply to its question
 ```
 
-- It refuses before starting when no model key is configured (`invalid_input`, naming the
-  config line).
+- The endpoint is any that speaks OpenAI Chat Completions, and it, the model's name and the key
+  are yours to choose: none has a default. It refuses before starting when one of the three is
+  not configured (`invalid_input`, naming the ones missing and the config line).
 - `assist` searches the catalog, runs what fits, builds a procedure with `build_procedure` when
   nothing does, publishes it under a new name and runs it, and finishes with a note: the result,
   or a question for you. It prints that run as `aip run` does, with its `session` (and the

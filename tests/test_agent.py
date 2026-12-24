@@ -86,10 +86,53 @@ def test_the_module_is_the_loop_and_nothing_else():
     assert f"```python\n{source.rstrip()}\n```" in doc, "docs/agent.md shows src/aip/agent.py verbatim: copy it again"
 
 
-def test_no_model_key_no_agent(monkeypatch):
-    monkeypatch.delenv("AIP_AGENT_MODEL_KEY", raising=False)
-    with pytest.raises(NoAgentModel, match="aip config agent --model-key"):
+def test_no_model_no_agent():
+    """Nothing about the chat model has a default: with none of the three set, the refusal names all three."""
+    with pytest.raises(NoAgentModel) as refused:
         aip.Client().ask("count the refunds")
+    assert str(refused.value) == (
+        "aip agent needs a chat model to answer the pauses, and its model uri, model name and model key are not set: "
+        "`aip config agent --model-uri URL --model-name NAME --model-key KEY`, or AIP_AGENT_MODEL_URI, AIP_AGENT_MODEL_NAME "
+        "and AIP_AGENT_MODEL_KEY")
+    assert refused.value.kind == "invalid_input"
+
+
+def test_a_key_alone_is_no_model_and_the_refusal_names_what_is_missing(monkeypatch):
+    monkeypatch.setenv("AIP_AGENT_MODEL_KEY", "k")
+    assert aip.settings().agent_missing == ("model uri", "model name") and not aip.settings().agent_configured
+    with pytest.raises(NoAgentModel) as refused:
+        aip.Client().ask("count the refunds")
+    assert str(refused.value) == (
+        "aip agent needs a chat model to answer the pauses, and its model uri and model name are not set: "
+        "`aip config agent --model-uri URL --model-name NAME`, or AIP_AGENT_MODEL_URI and AIP_AGENT_MODEL_NAME")
+    with pytest.raises(NoAgentModel, match="its model uri and model name are not set"):
+        aip.Client().chat()                                # `aip agent --answer` and the MCP tool build the same client
+    monkeypatch.setenv("AIP_AGENT_MODEL_URI", "http://127.0.0.1:9/v1")
+    with pytest.raises(NoAgentModel) as refused:
+        aip.Client().ask("count the refunds")
+    assert str(refused.value).endswith("and its model name is not set: `aip config agent --model-name NAME`, or AIP_AGENT_MODEL_NAME")
+    monkeypatch.setenv("AIP_AGENT_MODEL_NAME", "stand-in-1")
+    assert aip.settings().agent_configured and aip.settings().agent_missing == ()
+    chat = aip.Client().chat()
+    assert (chat.url, chat.model) == ("http://127.0.0.1:9/v1", "stand-in-1")
+
+
+def test_aip_config_shows_none_for_what_is_not_set(capsys):
+    from aip.client.cli import main
+
+    assert main(["config"]) == 0
+    assert capsys.readouterr().out.endswith(
+        "agent:\n  model uri:   none\n  model name:  none\n  model key:   none\n"
+        "  `aip agent` refuses to start: its model uri, model name and model key are not set: `aip config agent --model-uri URL "
+        "--model-name NAME --model-key KEY`, or AIP_AGENT_MODEL_URI, AIP_AGENT_MODEL_NAME and AIP_AGENT_MODEL_KEY\n")
+    assert main(["config", "agent", "--model-key", "s3cret"]) == 0
+    shown = capsys.readouterr().out
+    assert "  model uri:   none\n  model name:  none\n  model key:   set\n" in shown and "s3cret" not in shown
+    assert shown.endswith("its model uri and model name are not set: `aip config agent --model-uri URL --model-name NAME`, or "
+                          "AIP_AGENT_MODEL_URI and AIP_AGENT_MODEL_NAME\n")
+    assert main(["config", "agent", "--model-uri", "https://api.example.com/v1/", "--model-name", "some-model"]) == 0
+    assert capsys.readouterr().out.endswith("  model uri:   https://api.example.com/v1\n  model name:  some-model\n  model key:   set\n")
+    assert aip.settings().agent_configured
 
 
 def test_a_sessions_second_call_reads_what_it_asked_from_the_record(tmp_path, monkeypatch):

@@ -312,8 +312,14 @@ export function studioDocuments(workspace: string, documents: { name: string; ba
 }
 
 /** One model `aip config` names: where it is, which model, whether a key is set (never the key), and where that came
- *  from (the config file, or the environment, which wins; null when nothing is set and the defaults show). */
-export interface ModelSetting { endpoint: string; model: string | null; key: boolean; source: string | null }
+ *  from (the config file, or the environment, which wins; null when nothing is set). The chat model has no default
+ *  endpoint and no default name: each is null until it is set. */
+export interface ModelSetting { endpoint: string | null; model: string | null; key: boolean; source: string | null }
+
+/** What the chat model still lacks, in the page's words: `aip agent` needs its endpoint, its name and its key. */
+export function chatModelLacks(agent: ModelSetting | null | undefined): string[] {
+  return [agent?.endpoint ? null : "endpoint", agent?.model ? null : "model name", agent?.key ? null : "key"].filter((w): w is string => w !== null);
+}
 /** `agent` is the chat model that answers a driven run's pauses (`aip config agent`, the one `aip agent` asks); `decision`
  *  the decision model. */
 export interface ModelSettings { agent: ModelSetting | null; decision: ModelSetting | null }

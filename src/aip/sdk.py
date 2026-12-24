@@ -97,7 +97,8 @@ class InvalidBundle(AipError):
 
 
 class NoAgentModel(AipError):
-    """`aip agent` has no chat model to ask: no key configured (`aip config agent --model-key KEY`)."""
+    """`aip agent` has no chat model to ask: its endpoint, its model's name or its key is not configured
+    (`aip config agent --model-uri URL --model-name NAME --model-key KEY`); none has a default."""
     kind = "invalid_input"
 
 
@@ -500,7 +501,7 @@ class Client:
     moves `~/.aip` (default `AIP_HOME`). `agent` is the identity's `agent` when neither a call
     nor `AIP_AGENT` names one. `agent_chat` injects the chat client `agent` asks (an
     `aip.chat.ChatClient`; tests); otherwise `agent` speaks to the configured endpoint (`aip
-    config agent --model-key KEY`). `on_step`, an attribute, is what `run` and `resume` tell
+    config agent --model-uri URL --model-name NAME --model-key KEY`). `on_step`, an attribute, is what `run` and `resume` tell
     of each history entry when the call gives no `on_step` of its own (`aip agent --progress`).
     """
 
@@ -795,12 +796,12 @@ class Client:
 
     def chat(self) -> Callable[[list[JSON]], Any]:
         """The chat model `aip agent` asks: `agent_chat` if given, else the configured endpoint
-        (`aip config agent`); `NoAgentModel` when no key is configured."""
+        (`aip config agent`); `NoAgentModel` when its endpoint, name or key is not configured."""
         if self.agent_chat is not None:
             return self.agent_chat
         s = self.settings
         if not s.agent_configured:
-            raise NoAgentModel(f"aip agent needs a chat model to answer the pauses: {config.AGENT_HINT}")
+            raise NoAgentModel(f"aip agent needs a chat model to answer the pauses, and {s.agent_unset}")
         from aip.chat import ChatClient
 
         return ChatClient(s.agent_model_endpoint, s.agent_model_key, s.agent_model)

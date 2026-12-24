@@ -14,8 +14,8 @@ is configured when either is set, and with none every `Decide` fails the run
 says so for one command whatever the file holds. `aip agent` has its own block (`agent: {model_uri,
 model_name, model_key}`; `AIP_AGENT_MODEL_URI`, `AIP_AGENT_MODEL_NAME`, `AIP_AGENT_MODEL_KEY`): the
 chat model `aip agent` asks at each pause of the runs it drives (`aip.agent`, `docs/agent.md`), an
-endpoint with the OpenAI Chat Completions shape, Anthropic's by default. The runtime never calls
-it. `script_timeout`
+endpoint with the OpenAI Chat Completions shape. None of the three has a default: `aip agent` needs
+all of them and says which are missing. The runtime never calls it. `script_timeout`
 (`AIP_SCRIPT_TIMEOUT`) is the seconds one script may run, wherever a script runs; 300 by
 default. The identity
 of a run (`agent`, `session`; runtime.md, The record) comes from `--agent` / `AIP_AGENT` and
@@ -51,10 +51,22 @@ CLIENT_ID_ENV, CLIENT_SECRET_ENV = "AIP_CLIENT_ID", "AIP_CLIENT_SECRET"
 SIGN_IN = "sign_in"
 DECISION_MODEL_ENV, DECISION_MODEL_KEY_ENV = URL_ENV, KEY_ENV
 AGENT_MODEL_URI_ENV, AGENT_MODEL_NAME_ENV, AGENT_MODEL_KEY_ENV = "AIP_AGENT_MODEL_URI", "AIP_AGENT_MODEL_NAME", "AIP_AGENT_MODEL_KEY"
-DEFAULT_AGENT_MODEL_URI = "https://api.anthropic.com/v1"
-DEFAULT_AGENT_MODEL_NAME = "claude-opus-5-5"        # pinned, not an alias: two runs never record one name for two models
-AGENT_HINT = ("`aip config agent --model-key KEY` (and `--model-uri URL --model-name NAME` for an endpoint other than "
-              "Anthropic's), or AIP_AGENT_MODEL_KEY")
+# What `aip agent` needs, none with a default: (what it is called, the `aip config agent` flag, the variable).
+AGENT_NEEDS = (("model uri", "--model-uri URL", AGENT_MODEL_URI_ENV), ("model name", "--model-name NAME", AGENT_MODEL_NAME_ENV),
+               ("model key", "--model-key KEY", AGENT_MODEL_KEY_ENV))
+
+
+def _listed(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def agent_hint(missing: tuple[str, ...] = tuple(n for n, _, _ in AGENT_NEEDS)) -> str:
+    """How to set the parts of `aip agent`'s model named in `missing` (all three by default)."""
+    needs = [n for n in AGENT_NEEDS if n[0] in missing]
+    return f"`aip config agent {' '.join(flag for _, flag, _ in needs)}`, or {_listed([env for _, _, env in needs])}"
+
+
+AGENT_HINT = agent_hint()
 CONFIGURE_HINT = "run `aip config server local` to record runs on this machine, or `aip config server URL` for a server elsewhere"
 LOCAL, NONE = "local", "none"
 
@@ -99,9 +111,9 @@ class Settings:
     batch: int
     path: Path
     local: bool = False                # the server is this machine's, started on demand (`aip config server local`)
-    agent_model_uri: str | None = None   # `aip agent`'s chat endpoint as configured; None means Anthropic's
+    agent_model_uri: str | None = None   # `aip agent`'s chat endpoint; there is no default
     agent_model_key: str | None = None
-    agent_model_name: str | None = None  # None means DEFAULT_AGENT_MODEL_NAME
+    agent_model_name: str | None = None  # the model to ask it for; no default either
     agent_source: str | None = None
     script_timeout: float | None = 300.0  # seconds one script may run, wherever a script runs; None: no cap
     signed_in: bool = False              # a pass from `aip login` is kept for this server
@@ -137,24 +149,38 @@ class Settings:
 
     @property
     def agent_configured(self) -> bool:
-        """`aip agent` can run when its model key is set: the endpoint and the name have defaults."""
-        return bool(self.agent_model_key)
+        """`aip agent` can run when its endpoint, its model's name and its key are all set: none has a default."""
+        return not self.agent_missing
 
     @property
-    def agent_model_endpoint(self) -> str:
-        return self.agent_model_uri or DEFAULT_AGENT_MODEL_URI
+    def agent_missing(self) -> tuple[str, ...]:
+        """Which of `aip agent`'s three are not set, as `aip config` names them."""
+        have = {"model uri": self.agent_model_uri, "model name": self.agent_model_name, "model key": self.agent_model_key}
+        return tuple(name for name, value in have.items() if not value)
 
     @property
-    def agent_model(self) -> str:
-        return self.agent_model_name or DEFAULT_AGENT_MODEL_NAME
+    def agent_unset(self) -> str | None:
+        """What is missing and how to set it, the words a refusal and `aip config` share; None when nothing is."""
+        missing = self.agent_missing
+        if not missing:
+            return None
+        return f"its {_listed(list(missing))} {'is' if len(missing) == 1 else 'are'} not set: {agent_hint(missing)}"
+
+    @property
+    def agent_model_endpoint(self) -> str | None:
+        return self.agent_model_uri
+
+    @property
+    def agent_model(self) -> str | None:
+        return self.agent_model_name
 
     @property
     def agent(self) -> str:
-        """The `aip config` block for `aip agent`: endpoint, model, whether a key is set."""
-        key = "set" if self.agent_model_key else f"none (`aip agent` refuses to start; {AGENT_HINT})"
+        """The `aip config` block for `aip agent`: endpoint, model, whether a key is set, and what is missing."""
         source = f"  (from {self.agent_source})" if self.agent_source else ""
-        return (f"agent:{source}\n  model uri:   {self.agent_model_endpoint}\n  model name:  {self.agent_model}\n"
-                f"  model key:   {key}")
+        unset = f"\n  `aip agent` refuses to start: {self.agent_unset}" if self.agent_unset else ""
+        return (f"agent:{source}\n  model uri:   {self.agent_model_uri or NONE}\n  model name:  {self.agent_model_name or NONE}\n"
+                f"  model key:   {'set' if self.agent_model_key else NONE}{unset}")
 
     @property
     def sign_in(self) -> str | None:
@@ -339,6 +365,6 @@ def identity(agent: str | None = None, session: str | None = None, default_agent
 
 __all__ = ["CONFIG_ENV", "SERVER_ENV", "TOKEN_ENV", "BATCH_ENV", "AGENT_ENV", "SESSION_ENV", "DECISION_MODEL_ENV", "LOCAL", "NONE",
            "DECISION_MODEL_KEY_ENV", "CONFIGURE_HINT", "AGENT_MODEL_URI_ENV", "AGENT_MODEL_NAME_ENV", "AGENT_MODEL_KEY_ENV",
-           "AGENT_HINT", "DEFAULT_AGENT_MODEL_URI", "DEFAULT_AGENT_MODEL_NAME", "DECISION_MODEL_HINT", "Settings", "config_path",
+           "AGENT_HINT", "AGENT_NEEDS", "agent_hint", "DECISION_MODEL_HINT", "Settings", "config_path",
            "load_config", "save_config", "settings", "configure", "configure_agent", "identity", "CLIENT_ID_ENV", "CLIENT_SECRET_ENV",
            "sign_in", "save_sign_in", "forget_sign_in"]
