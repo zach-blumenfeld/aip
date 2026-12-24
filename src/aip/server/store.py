@@ -703,11 +703,13 @@ class Store:
     # ---------------------------------------------------------------- export
 
     def export_runs(self, path: Path, name: str | None = None, since: str | None = None, agent: str | None = None,
-                    session: str | None = None, user: str | None = None, draft: bool | None = None) -> JSON:
+                    session: str | None = None, user: str | None = None, draft: bool | None = None,
+                    names: list[str] | None = None) -> JSON:
         """Write the runs that match, and the procedures they ran, as one Relate file at `path`:
         a store of its own, with each run's record, the graph of every bundle among them and
         those bundles' revisions, so the queries of `docs/language/queries.md` answer on it as
-        they do here. `since` is a date or a timestamp (ISO 8601) a run started at or after.
+        they do here. `since` is a date or a timestamp (ISO 8601) a run started at or after;
+        `names`, when given, is the list of procedure names whose runs may be in the file.
         `{"runs", "bundles", "procedures"}`: how many runs, in how many bundles, of how many
         procedures (names; a procedure's revisions and drafts are a bundle each); `NotFound`
         when no run matches."""
@@ -715,7 +717,7 @@ class Store:
         from aip.server.backends.relate import ConnectionGraph
 
         found = self.graph.read(EXPORT_RUNS, name=name, status=None, agent=agent, session=session, user=user, draft=draft, since=since,
-                                names=None, owner=None)
+                                names=names, owner=None)
         if not found:
             raise NotFound("no runs match" + (f" since {since}" if since else ""))
         bundle_ids = list(dict.fromkeys(row["bundle_id"] for row in found))
@@ -759,11 +761,11 @@ class Store:
 
     # ------------------------------------------------------------ everything else
 
-    def resolved_bundles(self, name: str | None = None) -> list[str]:
-        """The bundle id each published name resolves to (one name's when given)."""
+    def resolved_bundles(self, names: list[str] | None = None) -> list[str]:
+        """The bundle id each published name resolves to (only those of `names` when given)."""
         out = []
         for entry in self.catalog():
-            if entry["resolves"] is not None and name in (None, entry["name"]):
+            if entry["resolves"] is not None and (names is None or entry["name"] in names):
                 out.append(next(r["bundle_id"] for r in entry["revisions"] if r["revision"] == entry["resolves"]))
         return out
 

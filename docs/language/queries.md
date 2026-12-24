@@ -279,7 +279,8 @@ ORDER BY seq
 ```
 
 The server answers thirteen questions of this kind by name, over the last N runs and filtered by
-procedure, agent, session, user, and draft or published: `aip audit` lists them
+procedure (a name, or a pattern such as `lending_*`), agent, session, user, and draft or
+published: `aip audit` lists them
 (`confidence-fired`, `failing-aggregations`, `model-answers`, `agent-work`, `failing-scripts`,
 `untaken-branches`, `repeated-cycles`, `agent-routes`, `missing-fields`, `empty-results`,
 `unused-data`, `cycles`, `lineage`; `src/aip/server/audit.py`, and `docs/server-design.md`, Audit,
@@ -287,6 +288,9 @@ for each one's rows). `aip audit lineage --key K` follows a key through a `For`'
 which the path above does not: `COLLECTS` points from the loop to the key each pass gathers. The
 server keeps no query of your own: ask it of the file below, or of the database with its
 operator's leave.
+
+On a server with an identity provider they answer about the procedures the caller may audit,
+and so does the export (`docs/server-design.md`, Audit, "Whom an answer is about").
 
 `aip export runs [name] --since DATE -o audit.rl` writes the runs that match and the procedures
 they ran as one Relate file with exactly these nodes and edges, so every query on this page runs

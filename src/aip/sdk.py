@@ -38,7 +38,7 @@ from aip.compiler.bundle import BUNDLE_SUFFIX, SOURCE_FILE
 from aip.client import bundles, config
 from aip.client.config import CONFIGURE_HINT, Settings, configure, configure_agent, settings
 from aip.client.runs import RunFile, error_outcome, local_runs, new_run_id, outcome, progress_line, run_path, RUN_ID
-from aip.client.server import Server, ServerError, connect
+from aip.client.server import AuditRows, Server, ServerError, connect
 from aip.errors import AipError
 from aip.model import DONE, FAILED, PAUSED, Engine, InvalidOutput, NotPaused, Procedure, Run, StepError, TypeSafeResolver
 from aip.model.engine import _where, utc_now
@@ -456,11 +456,14 @@ class NamedQuery:
 class Exported:
     """Runs and the procedures they ran, written as one Relate file (`aip export runs`):
     how many runs, of how many procedures (names), in how many bundles (a procedure's
-    revisions and drafts are a bundle each)."""
+    revisions and drafts are a bundle each). `covered` is None when the file holds every run
+    that was asked for; when the caller's roles left some out (a server with an identity
+    provider), the names of the procedures whose runs it could hold."""
     path: Path
     runs: int
     bundles: int
     procedures: int = 0
+    covered: list[str] | None = None
 
 
 OnStep = Callable[[JSON], None]
@@ -1099,7 +1102,10 @@ class Client:
     def audit(self, query: str | None = None, **params: Any) -> list[Any]:
         """With no query, the queries the server answers (`NamedQuery`); with one, its rows.
         `params` are the query's: `name`, `agent`, `session`, `user`, `draft` (filters on the
-        runs), `window` (how many recent runs), `limit`, `repeats`, `key`."""
+        runs; `name` is a procedure's name or a pattern such as `lending_*`), `window` (how many
+        recent runs), `limit`, `repeats`, `key`. The rows are a list (`AuditRows`) whose
+        `covered` is None, or, on a server with an identity provider when the caller may audit
+        only some of what was asked, the names of the procedures the answer covers."""
         server = self._server()
         if query is None:
             return [_record(NamedQuery, q) for q in server.audit()]
@@ -1109,15 +1115,16 @@ class Client:
                     session: str | None = None, user: str | None = None, draft: bool | None = None, force: bool = False) -> Exported:
         """Write the server's runs that match, and the procedures they ran, as one Relate file
         at `output`: the record and the bundles' graphs side by side, for whoever audits them
-        with the engine's own tools. `since` is a date or a timestamp a run started at or after."""
+        with the engine's own tools. `name` is a procedure's name or a pattern such as
+        `lending_*`; `since` is a date or a timestamp a run started at or after."""
         path = Path(output)
         if path.exists() and not force:
             raise InvalidInput(f"{path} exists; give another path, or force")
-        data, runs, exported, procedures = self._server().export_runs(name=name, since=since, agent=agent, session=session, user=user,
-                                                                      draft=draft)
+        data, runs, exported, procedures, covered = self._server().export_runs(name=name, since=since, agent=agent, session=session,
+                                                                               user=user, draft=draft)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-        return Exported(path, runs, exported, procedures)
+        return Exported(path, runs, exported, procedures, covered)
 
 
 WORK_KEYS = ("model", "tool_calls", "tokens", "seconds")
@@ -1204,7 +1211,7 @@ def describe_procedure(procedure: Procedure) -> JSON:
 
 
 __all__ = [
-    "AipError", "Client", "Compiled", "CompileError", "Description", "Done", "Entry", "Exported", "Fetched", "Hit",
+    "AipError", "AuditRows", "Client", "Compiled", "CompileError", "Description", "Done", "Entry", "Exported", "Fetched", "Hit",
     "InvalidBundle", "InvalidInput", "NamedQuery", "NoAgentModel", "NoServer", "NotFound", "Paused", "Pinned", "Published", "Pulled", "Result", "Retired", "RetiredRevision",
     "RunError", "RunRecord", "RunSummary", "ServerError", "Settings", "SkillExported", "Task", "agent_session", "configure", "new_session", "configure_agent",
     "describe_procedure", "reported_work", "settings",

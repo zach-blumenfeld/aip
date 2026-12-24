@@ -88,6 +88,20 @@ export interface RunFilter {
   limit?: number;
 }
 
+/** The header in which a server with an identity provider lists the procedures an audit answer covers, when the
+ *  caller's roles left out some of what was asked (aip docs/server-design.md, Audit, "Whom an answer is about"). */
+export const COVERED = "X-AIP-Covered";
+
+/** An audit query's rows, and the names of the procedures they cover when the server says so (null: everything asked). */
+export interface AuditAnswer {
+  rows: AuditRow[];
+  covered: string[] | null;
+}
+
+export function coveredOf(header: string | null): string[] | null {
+  return header === null ? null : header.split(",").map((name) => name.trim()).filter((name) => name !== "");
+}
+
 /** An audit query's parameters (aip docs/server-design.md, Audit). */
 export interface AuditFilter extends RunFilter {
   window?: number;
@@ -120,7 +134,10 @@ export const api = {
     request<{ name: string; revision: string; retired: boolean }>(`/catalog/${enc(name)}/retire`, { method: "POST", body: JSON.stringify({ revision }) }),
 
   audit: () => request<NamedQuery[]>("/audit"),
-  auditQuery: (name: string, filter: AuditFilter = {}) => request<AuditRow[]>(`/audit/${enc(name)}${query({ ...filter })}`),
+  auditQuery: async (name: string, filter: AuditFilter = {}): Promise<AuditAnswer> => {
+    const res = await send(`/audit/${enc(name)}${query({ ...filter })}`);
+    return { rows: (await res.json()) as AuditRow[], covered: coveredOf(res.headers.get(COVERED)) };
+  },
 };
 
 /** The text of `procedure.aip`, off the graph's `Procedure` node. */

@@ -89,8 +89,8 @@ unless forced (`aip run name@rev --force`). Publishing its bundle again brings i
 | `GET /runs?name=&status=&agent=&session=&user=&draft=&limit=` | runs, most recently started first (a run answered later keeps its place): `run_id`, `name`, `revision`, `bundle_id`, `status`, `draft`, `identity`, `started`, `finished`, `created`, `updated`, `entries`, and `result`, what a finished run ended with (null otherwise). `user` matches a run's `user` or its `user_id`, here and in the two calls below that take it |
 | `GET /runs/{run_id}` | one run's record, as it was posted |
 | `GET /audit` | the audit queries, the built-ins of `aip.server.audit`: each `query`, `description`, `builtin` (always true), `needs` (parameters it cannot run without) and `path` |
-| `GET /audit/{query}?name=&agent=&session=&user=&draft=&window=&limit=&repeats=&key=` | one query's rows (section 4) |
-| `GET /export/runs?name=&since=&agent=&session=&user=&draft=` | one Relate file holding the runs that match and the procedures they ran (`aip export runs`); `X-AIP-Runs`, `X-AIP-Procedures` and `X-AIP-Bundles` count them (a procedure's revisions and drafts are a bundle each); 404 when no run matches |
+| `GET /audit/{query}?name=&agent=&session=&user=&draft=&window=&limit=&repeats=&key=` | one query's rows (section 4). `name` is a procedure's name or a pattern, in which `*` stands for any run of characters (`lending_*`). On a server with an identity provider, `X-AIP-Covered` lists the procedure names the answer covers when the caller's roles left out some of what was asked (section 4) |
+| `GET /export/runs?name=&since=&agent=&session=&user=&draft=` | one Relate file holding the runs that match and the procedures they ran (`aip export runs`); `X-AIP-Runs`, `X-AIP-Procedures` and `X-AIP-Bundles` count them (a procedure's revisions and drafts are a bundle each); 404 when no run matches. `name` is a name or a pattern, and `X-AIP-Covered` is sent, as for an audit query |
 | `GET /health` | `{"aip", "language", "backend", "local"}`, with no token: how a client tells an aip server from whatever else answers on a port. A local server (section 6) adds its `pid`, and a server with an identity provider adds `access`, `{"issuer", "client_id"}`: where a client signs in, and as which application |
 
 **An upload is read as a bundle is read anywhere** (`aip.compiler.read_bundle`): every file's
@@ -155,7 +155,8 @@ cannot work without `assist`. The scopes of a token are not looked at here.
 | `POST /runs` | run on the name of the bundle's procedure; a built-in needs only a pass |
 | `GET /runs` | the caller's own runs (those whose `user_id` is theirs), and every run of the names the caller may audit. A filter narrows that and never widens it |
 | `GET /runs/{run_id}` | the caller's own run, or audit on its procedure's name |
-| `GET /audit`, `GET /audit/{query}`, `GET /export/runs` | an `aip:audit:` role |
+| `GET /audit` | an `aip:audit:` role, any one |
+| `GET /audit/{query}`, `GET /export/runs` | audit on the procedures the answer is about: those `name` asks for that the caller may audit (section 4, "Whom an answer is about") |
 
 A call the roles do not allow is 403 `forbidden`, and the message says who, what, on which
 procedure and which role is missing: "ravi may not record a run of the procedure
@@ -299,7 +300,9 @@ query takes the same parameters: `name`, `agent`, `session`, `user` (a run's `us
 `user_id`) and `draft` filter the runs
 (`draft=true` the runs of a bundle with no revision, `false` those of a published one), `window`
 is how many of the most recent matching runs are looked at (default 100), `limit` how many rows
-come back (default 50).
+come back (default 50). `name` is a procedure's name or a pattern: `*` stands for any run of
+characters, so `lending_*` is every procedure whose name starts with `lending_`, and `*` alone
+is every procedure. `GET /export/runs` reads `name` the same way.
 
 | Query | Rows |
 |---|---|
@@ -321,6 +324,34 @@ The first six read the windowed runs. The last six read the revision each publis
 resolves to (`name` narrows them; the run filters do not apply). Two 0.8 queries are gone with
 the agent fallback: `manual-decisions` (no answer is given by hand) and `unmeasured-routes` (a
 route an agent steers is a design, not a flag; `agent-routes` lists them).
+
+**Whom an answer is about.** On an open server and on one with tokens, an audit query and an
+export answer about every procedure `name` asks for. On a server with an identity provider they
+answer about those the caller may also audit (an `aip:audit:` role covers the name):
+
+| Asked | Answered |
+|---|---|
+| nothing named | everything the caller may audit; 403 `forbidden` for a caller with no audit role |
+| one name | that procedure, or 403 `forbidden` when the caller may not audit it |
+| a pattern, all of it within the caller's roles | the procedures it covers |
+| a pattern wider than the caller's roles | the part the caller may audit, and `X-AIP-Covered` |
+| a pattern wholly outside the caller's roles | 403 `forbidden`, never an empty answer, which would read as "nothing found" |
+
+A pattern is wholly outside when it covers procedures and the caller may audit none of them, or
+when it covers no procedure the store holds and no role of the caller's covers the pattern
+itself: `hr_*` is refused to an auditor of `lending_*` whether or not there is an `hr_`
+procedure, and is an empty answer to an auditor of `*` when there is none.
+
+`X-AIP-Covered` is a response header listing the procedure names the answer covers, separated
+by `, ` (`X-AIP-Covered: lending_loan_review, lending_refund`). It is sent exactly when the
+caller's roles left something out: the store holds a procedure that was asked about (any
+procedure, when nothing was named) and that the caller may not audit. An answer about
+everything that was asked carries no such header, and neither does any answer of an open server
+or one with tokens. `aip audit` and `aip export runs` print the list on stderr, the SDK gives it
+as `covered`, and the console shows it under the query. The scope is worked out per request from
+the pass and the names in the store (`scope` in `src/aip/server/app.py`); the queries over runs
+share one filter on a run's name and the queries over revisions one list of bundles, and both
+take the list of names (`src/aip/server/audit.py`).
 
 **A question of your own.** Every audit query runs in a transaction that is never committed
 (Neo4j's read transaction, a rolled-back one on Relate), and the built-ins are the only ones: the

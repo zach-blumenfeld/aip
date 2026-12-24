@@ -577,7 +577,7 @@ def audit_command(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="aip audit", description="The server's audit queries over the record of runs and the "
                                      "catalog. With no query, list them; with one, print its rows as JSON.")
     parser.add_argument("query", nargs="?", default=None)
-    parser.add_argument("--name", default=None, help="only this procedure")
+    parser.add_argument("--name", default=None, help="only this procedure, or those a pattern covers ('lending_*')")
     _run_filters(parser)
     parser.add_argument("--window", type=int, default=None, help="how many recent runs to look at (default 100)")
     parser.add_argument("--limit", type=int, default=None, help="how many rows to print (default 50)")
@@ -592,7 +592,8 @@ def audit_command(argv: list[str]) -> int:
                             window=args.window, limit=args.limit, repeats=args.repeats, key=args.key)
         if args.query is not None:
             print(json.dumps(rows, indent=2))
-            if not rows and args.name and _no_runs_of(client, args.name):
+            _say_covered(getattr(rows, "covered", None))
+            if not rows and args.name and "*" not in args.name and _no_runs_of(client, args.name):
                 print(f"aip: no runs of `{args.name}`; names are `aip list`'s", file=sys.stderr)
         elif args.json:
             print(json.dumps([q.data for q in rows], indent=2))
@@ -604,11 +605,19 @@ def audit_command(argv: list[str]) -> int:
     return _serving(go)
 
 
+def _say_covered(covered: list[str] | None) -> None:
+    """Say, on stderr, which procedures an audit answer or an export covered, when the server
+    says the caller's roles left out some of what was asked."""
+    if covered is not None:
+        print(f"aip: covered {', '.join(covered) if covered else 'no procedure'}: the procedures asked about that you may audit",
+              file=sys.stderr)
+
+
 def export_runs_command(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="aip export runs", description="Write the server's runs, and the procedures they ran, "
                                      "as one Relate file: every run's record beside the graph of the bundle it ran, to open "
                                      "with the engine's own tools and the queries of docs/language/queries.md.")
-    parser.add_argument("name", nargs="?", default=None, help="only runs of this procedure")
+    parser.add_argument("name", nargs="?", default=None, help="only runs of this procedure, or of those a pattern covers ('lending_*')")
     parser.add_argument("--since", default=None, metavar="DATE", help="only runs started on or after this date or timestamp (2026-11-01)")
     _run_filters(parser)
     parser.add_argument("-o", "--output", type=Path, required=True, metavar="FILE", help="the file to write (an .rl)")
@@ -620,6 +629,7 @@ def export_runs_command(argv: list[str]) -> int:
                                   draft=args.draft, force=args.force)
         bundles = "" if e.bundles == e.procedures else f" ({e.bundles} bundles: each revision and each draft is one)"
         print(f"wrote {e.runs} run(s) of {e.procedures} procedure(s){bundles} to {e.path}")
+        _say_covered(e.covered)
         return 0
     return _serving(go)
 

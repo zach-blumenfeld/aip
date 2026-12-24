@@ -5,10 +5,15 @@ holding the examples and a run of each kind (`scenes.record`), and the blocks of
 half, the server's store, must answer what their headings say. The named audit queries
 (`aip.server.audit`) are checked the same way, so the document, the server and the two
 databases cannot drift apart unnoticed; so are the queries someone stores, and the file
-`aip export runs` writes, which must answer the document's queries as the store does."""
+`aip export runs` writes, which must answer the document's queries as the store does.
+
+Last, whom the audit queries and the export answer about (aip#55): `name` is a name or a pattern
+on every server, and on a server with an identity provider the answer covers what was asked and
+the caller may audit, over a store with the runs of two teams (`scenes.teams`)."""
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from pathlib import Path
@@ -18,7 +23,8 @@ import pytest
 import aip
 from aip.compiler import example_dir, relate
 from aip.server import audit
-from scenes import CALM, POLICIES, client, record
+from scenes import CALM, POLICIES, client, record, teams
+from served import serve
 
 DOC = Path(__file__).parent.parent.parent / "docs" / "language" / "queries.md"
 
@@ -339,3 +345,191 @@ def test_an_export_is_a_store_of_its_own(scene, served, tmp_path):
         c.export_runs(tmp_path / "audit.rl")
     assert "exists" in str(exists.value)
     assert c.export_runs(tmp_path / "audit.rl", "billing_support", force=True).runs == 2
+
+
+# ------------------------------------------------- scoped by name (aip#55)
+
+COVERED = "X-AIP-Covered"
+NEEDS = {"lineage": {"key": "check_summary"}}                     # the parameters a query cannot run without
+
+
+@pytest.fixture
+def two_teams(backend, tmp_path):
+    """A server with an identity provider over the runs of two teams, and each team's procedure names."""
+    served = serve("provider", backend=backend)
+    names = teams(served, tmp_path, token=served.token)
+    assert sorted(served.store.names()) == sorted(names["lending"] + names["hr"])
+    return served, names
+
+
+def refused(reply, *said: str) -> dict:
+    assert reply.status_code == 403, (reply.status_code, reply.text)
+    error = reply.json()["error"]
+    assert error["kind"] == "forbidden" and all(words in error["message"] for words in said), error
+    return error
+
+
+def test_each_query_answers_an_auditor_about_what_they_may_audit(two_teams):
+    """Each of the thirteen queries, asked by an auditor of `lending_*`: lending rows only; asked
+    about `hr_*`, refused; asked about `*`, answered, naming what it covered."""
+    served, names = two_teams
+    lending, hr = names["lending"], names["hr"]
+    ada = served.provider.headers("ada", ["aip:audit:lending_*"])           # an auditor of the lending procedures
+    eve = served.provider.headers("eve", ["aip:audit:*"])                    # an auditor of everything
+
+    def ask(who, query: str, **params):
+        return served.request("GET", f"/audit/{query}", params={**NEEDS.get(query, {}), **params}, headers=who)
+
+    def rows(who, query: str, covered: list[str] | None = None, **params) -> list[dict]:
+        reply = ask(who, query, **params)
+        assert reply.status_code == 200, (query, params, reply.text)
+        said = reply.headers.get(COVERED)
+        assert (None if said is None else said.split(", ")) == covered, (query, params, said)
+        return reply.json()
+
+    assert len(audit.QUERIES) == 13
+    for query in audit.QUERIES:
+        everything = rows(eve, query)
+        teams_seen = {row["name"].split("_")[0] for row in everything}
+        assert teams_seen == {"lending", "hr"}, f"{query}: the store has rows about both teams"
+        of_lending = [row for row in everything if row["name"] in lending]
+        assert rows(eve, query, name="*") == everything and rows(eve, query, name="hr_*") == [r for r in everything if r["name"] in hr], \
+            "who may audit everything is answered about all that was asked, and nothing says otherwise"
+
+        assert rows(ada, query, name="lending_*") == of_lending, f"{query}: lending rows only"
+        assert rows(ada, query, covered=lending) == of_lending, f"{query}: nothing named is everything the caller may audit"
+        assert rows(ada, query, covered=lending, name="*") == of_lending, f"{query}: wider than permitted, the part that is, named"
+        assert rows(ada, query, covered=lending[:2], name="*_billing_*") == [r for r in of_lending if "_billing_" in r["name"]]
+        one = rows(ada, query, name=lending[0])
+        assert one == [row for row in of_lending if row["name"] == lending[0]]
+
+        error = refused(ask(ada, query, name="hr_*"), "ada may not read other users' runs of any procedure matching 'hr_*'", "`aip:audit:hr_*`")
+        assert error["needs"] == ["aip:audit:hr_*"] and error["procedure"] == "hr_*"
+        error = refused(ask(ada, query, name=hr[0]), f"ada may not read other users' runs of the procedure {hr[0]!r}", f"`aip:audit:{hr[0]}`")
+        assert error["needs"] == [f"aip:audit:{hr[0]}"] and error["procedure"] == hr[0]
+        refused(ask(ada, query, name="payroll_*"), "matching 'payroll_*'")       # outside the roles, refused though it covers nothing
+        assert rows(eve, query, name="payroll_*") == [] and rows(ada, query, name="lending_none_*") == [], \
+            "inside the roles, a pattern that covers nothing is an empty answer"
+
+
+def test_a_scope_follows_the_roles_and_nothing_else(two_teams):
+    """Roles add up; a run role, the publish role and no role audit nothing; filters narrow inside the scope."""
+    served, names = two_teams
+    lending, hr = names["lending"], names["hr"]
+
+    def answer(roles: list[str], **params):
+        return served.request("GET", "/audit/model-answers", params=params, headers=served.provider.headers("zoe", roles))
+
+    both = answer(["aip:audit:lending_billing_support", f"aip:audit:{hr[0]}"], name="*")
+    assert both.headers[COVERED] == f"{hr[0]}, lending_billing_support" and {r["name"] for r in both.json()} == {hr[0], "lending_billing_support"}
+    assert COVERED not in answer(["aip:audit:lending_*", "aip:audit:hr_*"]).headers, "between them the roles cover every procedure"
+    quiet = answer(["aip:audit:lending_*"], agent="nobody-at-all")
+    assert quiet.json() == [] and quiet.headers[COVERED] == ", ".join(lending), "a filter that matches nothing is an empty answer"
+    none_held = answer(["aip:audit:payroll_*"])
+    assert none_held.status_code == 200 and none_held.json() == [] and none_held.headers[COVERED] == "", "an audit role over no procedure here"
+    for roles in (["aip:run:*"], ["aip:publish"], []):
+        refused(answer(roles), "zoe may not ask the audit queries or export runs", "`aip:audit:` role")
+        refused(answer(roles, name="*"), "matching '*'", "`aip:audit:*`")
+        refused(answer(roles, name=lending[0]), f"the procedure {lending[0]!r}")
+    refused(served.request("GET", "/audit/no-such-query", headers=served.provider.headers("zoe", [])))
+    unknown = served.request("GET", "/audit/no-such-query", params={"name": "hr_*"}, headers=served.provider.headers("zoe", ["aip:audit:lending_*"]))
+    assert unknown.status_code == 404
+    listed = served.request("GET", "/audit", headers=served.provider.headers("zoe", ["aip:audit:payroll_*"]))
+    assert [q["query"] for q in listed.json()] == list(audit.QUERIES), "the list of queries is for anyone with an audit role"
+    preflight = served.request("GET", "/audit/cycles", params={"name": "*"},
+                               headers={**served.provider.headers("zoe", ["aip:audit:lending_*"]), "Origin": "http://localhost:5173"})
+    assert preflight.headers["access-control-expose-headers"] == COVERED, "a page may read the header (the console)"
+
+
+def test_an_export_holds_only_the_runs_the_caller_may_audit(two_teams, tmp_path, monkeypatch, capsys):
+    """`GET /export/runs` under the same scope, and what the SDK and the command make of it."""
+    from aip.client.server import Server, ServerError
+
+    served, names = two_teams
+    lending, hr = names["lending"], names["hr"]
+    ran = [name for name in lending if not name.endswith("_echo")]            # the echo is never run
+
+    def client(user: str, *roles: str) -> aip.Client:
+        return aip.Client(Server("http://testserver", token=served.provider.sign(user, list(roles)), session=served))
+
+    def held(path) -> tuple[list[str], list[str]]:
+        with relate.open(path, read_only=True) as conn:
+            runs = [dict(r)["name"] for r in conn.execute("MATCH (r:Run) RETURN r.name AS name ORDER BY name")]
+            procedures = [dict(r)["name"] for r in conn.execute("MATCH (p:Procedure) RETURN DISTINCT p.name AS name ORDER BY name")]
+        return runs, procedures
+
+    eve, ada = client("eve", "aip:audit:*"), client("ada", "aip:audit:lending_*")
+    everything = eve.export_runs(tmp_path / "everything.rl")
+    assert (everything.runs, everything.procedures, everything.covered) == (10, 8, None)
+    for file, name, covered in (("mine.rl", None, lending), ("star.rl", "*", lending), ("lending.rl", "lending_*", None)):
+        exported = ada.export_runs(tmp_path / file, name)
+        assert (exported.runs, exported.procedures, exported.bundles, exported.covered) == (5, 4, 5, covered), file
+        runs, procedures = held(exported.path)
+        assert len(runs) == 5 and set(runs) == set(ran) and procedures == ran, "only the lending runs, and the procedures they ran"
+    one = ada.export_runs(tmp_path / "one.rl", "lending_fixed_policy")
+    assert (one.runs, one.covered) == (1, None) and held(one.path) == (["lending_fixed_policy"], ["lending_fixed_policy"])
+    for name, said in (("hr_*", "matching 'hr_*'"), (hr[0], f"the procedure {hr[0]!r}"), ("payroll_*", "matching 'payroll_*'")):
+        with pytest.raises(ServerError) as refusal:
+            ada.export_runs(tmp_path / "refused.rl", name)
+        assert (refusal.value.status, refusal.value.kind) == (403, "forbidden") and said in refusal.value.message
+        assert not (tmp_path / "refused.rl").exists()
+    with pytest.raises(ServerError) as nothing:
+        ada.export_runs(tmp_path / "none.rl", "lending_echo")
+    assert (nothing.value.status, nothing.value.kind) == (404, "not_found"), "inside the roles, no run is no run"
+    with pytest.raises(ServerError) as runner:
+        client("ravi", "aip:run:*").export_runs(tmp_path / "runner.rl")
+    assert runner.value.status == 403 and "may not ask the audit queries or export runs" in runner.value.message
+
+    rows = ada.audit("confidence-fired", name="*")
+    assert [r["name"] for r in rows] == ["lending_billing_support"] and rows.covered == lending
+    assert ada.audit("confidence-fired", name="lending_*").covered is None and eve.audit("confidence-fired").covered is None
+    with pytest.raises(ServerError) as refusal:
+        ada.audit("confidence-fired", name="hr_*")
+    assert refusal.value.extra == {"needs": ["aip:audit:hr_*"], "procedure": "hr_*"}
+
+    from aip.client import cli
+
+    monkeypatch.setattr(cli, "_server", lambda: ada.server)
+    covered = f"aip: covered {', '.join(lending)}: the procedures asked about that you may audit\n"
+    assert cli.main(["audit", "confidence-fired", "--name", "*"]) == 0
+    said = capsys.readouterr()
+    assert [r["name"] for r in json.loads(said.out)] == ["lending_billing_support"] and said.err == covered
+    assert cli.main(["audit", "confidence-fired", "--name", "lending_*"]) == 0 and capsys.readouterr().err == ""
+    assert cli.main(["audit", "confidence-fired", "--name", "lending_none_*"]) == 0
+    assert capsys.readouterr() == ("[]\n", ""), "a pattern is not a mistyped name"
+    assert cli.main(["audit", "confidence-fired", "--name", "hr_*"]) == 1
+    assert capsys.readouterr().err == ("aip: forbidden: ada may not read other users' runs of any procedure matching 'hr_*': that needs an "
+                                       "`aip:audit:` role that covers one, such as `aip:audit:hr_*`\n")
+    assert cli.main(["export", "runs", "-o", str(tmp_path / "cli.rl")]) == 0
+    said = capsys.readouterr()
+    assert said.out == f"wrote 5 run(s) of 4 procedure(s) (5 bundles: each revision and each draft is one) to {tmp_path / 'cli.rl'}\n" and said.err == covered
+
+
+def test_a_name_is_a_pattern_on_every_server(scene, served, tmp_path):
+    """An open server and one with tokens take a pattern too, and say nothing of what it covered:
+    there every caller is answered about everything."""
+    from aip.client.server import Server
+
+    store, ids = scene
+    api = Server("http://testserver", token="reader", session=served)
+    for query in audit.QUERIES:
+        everything = api.audit(query, **NEEDS.get(query, {}))
+        assert everything.covered is None
+        billing = api.audit(query, name="billing_*", **NEEDS.get(query, {}))
+        assert billing == [row for row in everything if row["name"].startswith("billing_")] and billing.covered is None, query
+        assert api.audit(query, name="*", **NEEDS.get(query, {})) == everything
+        assert api.audit(query, name="*_policy", **NEEDS.get(query, {})) == [row for row in everything if row["name"].endswith("_policy")]
+        assert api.audit(query, name="no_such_*", **NEEDS.get(query, {})) == []
+    assert [r["name"] for r in api.audit("model-answers", name="billing_*")] == ["billing_support"] * 2
+    assert audit.run(store, "missing-fields", name="*_policy") == audit.run(store, "missing-fields")
+    assert audit.names_asked(store, None) is None and audit.names_asked(store, "x") == ["x"]
+    assert audit.names_asked(store, "billing_*") == ["billing_support", "billing_support_agent"]
+
+    c = aip.Client(api)
+    exported = c.export_runs(tmp_path / "billing.rl", "billing_*")
+    assert (exported.runs, exported.procedures, exported.covered) == (3, 2, None)
+    assert (c.export_runs(tmp_path / "policies.rl", "*_policy").runs, c.export_runs(tmp_path / "all.rl", "*").runs) == (3, 6)
+    open_server = serve("open", backend=served.backend)
+    for path in ("/audit/cycles", "/export/runs"):
+        reply = open_server.request("GET", path, params={"name": "*_policy"})
+        assert reply.status_code == 200 and COVERED not in reply.headers, path

@@ -552,6 +552,15 @@ answers; for a question of your own, query the file `aip export runs` writes. Wi
 matches because there is no run of `x` and no procedure of that name, the rows are `[]` and
 stderr says `no runs of `x`; names are `aip list`'s`.
 
+`--name` also takes a pattern, in which `*` stands for any run of characters: `--name
+'lending_*'` is every procedure whose name starts with `lending_` (quote it, so the shell leaves
+the `*` alone). On a server with an identity provider the rows are about the procedures you
+asked for and may audit. When that is less than you asked for, stdout is the rows as ever and
+stderr names what they cover: `aip: covered lending_loan_review, lending_refund: the procedures
+asked about that you may audit`. A name or a pattern wholly outside your roles is an error
+(`aip: forbidden: ...`, exit 1), never `[]`. `aip export runs` reads its `name` the same way and
+prints the same line on stderr after `wrote ...`.
+
 ```text
 $ aip audit confidence-fired --agent claude
 [

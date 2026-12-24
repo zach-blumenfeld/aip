@@ -2,8 +2,9 @@
 catalog read as one graph. Named Cypher, one body for both backends.
 
 Served as `GET /audit` (the list) and `GET /audit/{query}` (the rows). Every query takes the same
-parameters: `name`, `agent`, `session`, `user` and `draft` (optional filters on the runs; `user`
-matches a run's `user` or its `user_id`; `draft`
+parameters: `name`, `agent`, `session`, `user` and `draft` (optional filters on the runs; `name`
+is a procedure's name or a pattern, in which `*` stands for any run of characters, so `lending_*`
+is every procedure whose name starts so; `user` matches a run's `user` or its `user_id`; `draft`
 true for runs of a bundle with no revision, false for runs of a published one), `window` (the last
 N matching runs considered), `limit` (rows returned), `repeats` (for `repeated-cycles`) and `key`
 (for `lineage`). The queries over runs are also written out, with what each answers, in
@@ -11,6 +12,12 @@ N matching runs considered), `limit` (rows returned), `repeats` (for `repeated-c
 
 They review; none of them decides who may do what, which is why the command is `aip audit` and
 not `aip governance` (plan question 42).
+
+Every query is scoped by `$names`, the list of procedure names it may answer about (null: every
+one): the queries over runs share `WINDOW`'s filter on a run's name, and the queries over
+revisions take `$bundles`, the bundle each of those names resolves to. `names_asked` turns
+`name` into that list; on a server with an identity provider the app narrows it to the
+procedures the caller may audit before a query sees it (`aip.server.app`, `scope`).
 
 Over the windowed runs:
 
@@ -61,6 +68,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from aip.server.access import covers
+
 JSON = dict[str, Any]
 
 DEFAULT_WINDOW = 100
@@ -71,7 +80,7 @@ SCRIPT_ERRORS = ["script_failed", "timeout", "requires_unmet"]
 # The runs a query looks at: the last `$window` that match the filters.
 WINDOW = """
 MATCH (r:Run)
-WHERE ($name IS NULL OR r.name = $name) AND ($agent IS NULL OR r.agent = $agent)
+WHERE ($names IS NULL OR r.name IN $names) AND ($agent IS NULL OR r.agent = $agent)
   AND ($session IS NULL OR r.session = $session) AND ($user IS NULL OR r.user = $user OR r.user_id = $user)
   AND ($draft IS NULL OR r.draft = $draft)
 WITH r ORDER BY r.updated DESC LIMIT $window
@@ -288,22 +297,38 @@ def listing() -> list[JSON]:
             for name, (description, _, needs) in QUERIES.items()]
 
 
+def names_asked(store: Any, name: str | None) -> list[str] | None:
+    """The procedure names `name` asks about: None for every one (nothing named), the name
+    itself, or for a pattern the names of the procedures the store holds that it covers (`*`
+    is any run of characters, as in a role: `aip.server.access.covers`)."""
+    if name is None:
+        return None
+    if "*" not in name:
+        return [name]
+    return [held for held in store.names() if covers(name, held)]
+
+
 def parameters(store: Any, name: str | None = None, agent: str | None = None, session: str | None = None, user: str | None = None,
                draft: bool | None = None, window: int = DEFAULT_WINDOW, limit: int = DEFAULT_LIMIT, repeats: int = DEFAULT_REPEATS,
-               key: str | None = None) -> JSON:
-    """Every parameter a query is run with: the caller's, `$bundles` (the
-    resolved bundle ids) and `$script_errors`."""
-    return dict(name=name, agent=agent, session=session, user=user, draft=draft, window=window, limit=limit, repeats=repeats,
-                key=key, bundles=store.resolved_bundles(name), script_errors=SCRIPT_ERRORS)
+               key: str | None = None, names: list[str] | None = None) -> JSON:
+    """Every parameter a query is run with: the caller's, `$names` (the procedure names the
+    answer is about: `names` when given, what `name` asks about otherwise), `$bundles` (the
+    bundle each of those names resolves to) and `$script_errors`."""
+    if names is None:
+        names = names_asked(store, name)
+    return dict(names=names, agent=agent, session=session, user=user, draft=draft, window=window, limit=limit, repeats=repeats,
+                key=key, bundles=store.resolved_bundles(names), script_errors=SCRIPT_ERRORS)
 
 
 def run(store: Any, query: str, name: str | None = None, agent: str | None = None, session: str | None = None,
         user: str | None = None, draft: bool | None = None, window: int = DEFAULT_WINDOW, limit: int = DEFAULT_LIMIT,
-        repeats: int = DEFAULT_REPEATS, key: str | None = None) -> list[JSON]:
-    """Rows of one named query over `store` (an `aip.server.store.Store`). `KeyError` for a name
-    that is not a query; `InvalidQuery` when a parameter the query needs is missing."""
+        repeats: int = DEFAULT_REPEATS, key: str | None = None, names: list[str] | None = None) -> list[JSON]:
+    """Rows of one named query over `store` (an `aip.server.store.Store`). `name` is a
+    procedure's name or a pattern; `names`, when given, is the list of names to answer about
+    in its place (what a caller may audit of it). `KeyError` for a name that is not a query;
+    `InvalidQuery` when a parameter the query needs is missing."""
     params = parameters(store, name=name, agent=agent, session=session, user=user, draft=draft, window=window, limit=limit,
-                        repeats=repeats, key=key)
+                        repeats=repeats, key=key, names=names)
     if query not in QUERIES:
         raise KeyError(query)
     _, statements, needs = QUERIES[query]
@@ -316,4 +341,5 @@ def run(store: Any, query: str, name: str | None = None, agent: str | None = Non
     return rows[:limit]
 
 
-__all__ = ["DEFAULT_LIMIT", "DEFAULT_REPEATS", "DEFAULT_WINDOW", "QUERIES", "InvalidQuery", "listing", "parameters", "run"]
+__all__ = ["DEFAULT_LIMIT", "DEFAULT_REPEATS", "DEFAULT_WINDOW", "QUERIES", "InvalidQuery", "listing", "names_asked", "parameters",
+           "run"]

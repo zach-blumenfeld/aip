@@ -63,3 +63,24 @@ test("the page keeps no query of one's own: there is no form to add one", async 
   await expect(page.getByTestId("add-query")).toHaveCount(0);
   await expect(page.getByTestId("remove-query")).toHaveCount(0);
 });
+
+// On a server with an identity provider (aip#55) an answer may cover less than was asked, and says what; a query the
+// caller's roles do not allow is refused in words. The server here is open, so the two replies are put in its place.
+test("a query says which procedures it covered, and a refusal is the server's sentence", async ({ page }) => {
+  const sentence = "ada may not read other users' runs of any procedure matching 'hr_*': that needs an `aip:audit:` role that covers one, such as `aip:audit:hr_*`";
+  await page.route("**/audit/cycles*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), "x-aip-covered": `${BILLING}, ${FIXED}`, "access-control-expose-headers": "X-AIP-Covered" } });
+  });
+  await page.route("**/audit/model-answers*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ status: 403, contentType: "application/json", headers: { "access-control-allow-origin": response.headers()["access-control-allow-origin"] ?? "*" },
+                          body: JSON.stringify({ error: { kind: "forbidden", message: sentence, needs: ["aip:audit:hr_*"], procedure: "hr_*" } }) });
+  });
+  await page.goto("./#/audit");
+  const cycles = page.locator(query("cycles"));
+  await expect(cycles.getByTestId("covered")).toHaveText(`Covers ${BILLING}, ${FIXED}: the procedures asked about that you may audit.`, { timeout: 30_000 });
+  await expect(cycles.getByTestId("audit-row").first()).toBeVisible();
+  await expect(page.locator(query("model-answers")).getByRole("alert")).toHaveText(`forbidden: ${sentence}`);
+  await expect(page.locator(query("confidence-fired")).getByTestId("covered")).toHaveCount(0);
+});

@@ -29,6 +29,8 @@ stopped. So the API is the contract `aip.client.server` lists, and nothing else:
   answers one. The server keeps no query of anyone's own.
 - **export**: `GET /export/runs?name=&since=&agent=&session=&user=&draft=` hands back one
   Relate file holding the runs that match and the procedures they ran (`aip export runs`).
+  For both, `name` is a procedure's name or a pattern: `*` stands for any run of characters,
+  so `lending_*` is every procedure whose name starts so.
 - **health**: `GET /health`, with no token: `{"aip", "language", "backend", "local"}`, which is
   how a client tells an aip server from whatever else answers on a port (a local server adds its
   `pid`, and a server with an identity provider adds `access`: `{"issuer", "client_id"}`, which is
@@ -68,7 +70,11 @@ On such a server the roles in the pass decide every call, by the name of the pro
   under whatever the client wrote; a built-in needs only a pass;
 - `GET /runs`: the caller's own runs (by `user_id`) and every run of the names they may audit;
   `GET /runs/{run_id}`: the caller's own run, or audit on its procedure's name;
-- the audit queries and the export: an `aip:audit:` role.
+- the audit queries and the export answer about the procedures that `name` asks for and the
+  caller may audit (`scope`): everything they may audit when nothing is named; 403 for a name or
+  a pattern wholly outside their roles, never an empty answer; and for less than was asked, the
+  part they may, with the header `X-AIP-Covered` listing the procedure names it covered. The
+  list of queries (`GET /audit`) needs an `aip:audit:` role, any one.
 
 A call the roles do not allow is 403 `forbidden`, with a sentence that names the role it needs
 and the procedure, and the same under `needs` (the roles, any one of which would do) and
@@ -105,6 +111,9 @@ LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 BUNDLE_MEDIA_TYPE = "application/octet-stream"
 
 # Pages the server answers CORS for without being told: the console runs on the user's machine.
+# The header that lists the procedure names an audit answer or an export covered, when the
+# caller's roles left out some of what was asked: names separated by ", " (a name holds no comma).
+COVERED = "X-AIP-Covered"
 LOOPBACK_ORIGINS = r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?"
 
 
@@ -203,7 +212,8 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
 
     app = FastAPI(title="aip server", version="0.9", docs_url=None, redoc_url=None)
     app.add_middleware(CORSMiddleware, allow_origins=list(allow_origins or []), allow_origin_regex=LOOPBACK_ORIGINS,
-                       allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "Accept"])
+                       allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "Accept"],
+                       expose_headers=[COVERED])
 
     app.state.last_request = time.monotonic()
 
@@ -297,6 +307,46 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
             raise ApiError(403, "forbidden", f"{caller.user} may not ask the audit queries or export runs: that needs an "
                            f"`{roles.AUDIT_ROLE}` role, such as `{roles.AUDIT_ROLE}*`", needs=[f"{roles.AUDIT_ROLE}*"])
         return caller
+
+    def scope(request: Request, name: str | None) -> tuple[list[str] | None, list[str] | None]:
+        """What an audit query or an export asked about `name` answers about: the procedure names
+        (None: every one), and the names to say it covered (`COVERED`), when that is less than
+        was asked. `name` is nothing, a procedure's name, or a pattern (`*` is any run of
+        characters), which stands for the procedures the store holds that it covers.
+
+        On an open server or one with tokens that is the whole of it. On a server with an
+        identity provider the answer is about what `name` asks for and the caller may audit:
+        - one name: the caller may audit it, or 403;
+        - nothing named: every procedure the caller may audit (403 without an audit role);
+        - a pattern: the procedures it covers that the caller may audit. 403 when it lies wholly
+          outside their roles: it covers procedures and none is theirs, or it covers none and no
+          role of theirs covers the pattern itself (so `hr_*` is refused to an auditor of
+          `lending_*` whether or not the store holds an `hr_` procedure, and is an empty answer
+          to an auditor of `*` when it holds none). A refusal, never an empty answer, which
+          would read as "nothing found".
+        The covered names are given when the roles left something out: the store holds a
+        procedure that was asked about (any, when nothing was named) and that the caller may
+        not audit. An answer about everything asked says nothing more."""
+        caller = caller_of(request)
+        if name is not None and "*" not in name:
+            allow(request, roles.AUDIT, name)
+            return [name], None
+        asked = audit.names_asked(store, name)
+        if caller is None:
+            return asked, None
+        mine = roles.patterns(caller, roles.AUDIT_ROLE)
+        if asked is None:
+            auditor(request)
+            asked = store.names()
+        allowed = roles.permitted(caller, roles.AUDIT, asked)
+        if name is not None and not allowed and not any(roles.covers(pattern, name) for pattern in mine):
+            raise ApiError(403, "forbidden", f"{caller.user} may not read other users' runs of any procedure matching {name!r}: "
+                           f"that needs an `{roles.AUDIT_ROLE}` role that covers one, such as `{roles.AUDIT_ROLE}{name}`",
+                           needs=[f"{roles.AUDIT_ROLE}{name}"], procedure=name)
+        return allowed, (allowed if len(allowed) < len(asked) else None)
+
+    def covered_header(covered: list[str] | None) -> dict[str, str]:
+        return {} if covered is None else {COVERED: ", ".join(covered)}
 
     def require(scope: str):
         """What a route needs before it starts. With tokens, the scope. With an identity provider,
@@ -462,30 +512,31 @@ def create_app(backend: Any, tokens: dict[str, Token | set[str] | frozenset[str]
         return [{**row, "path": f"/audit/{row['query']}"} for row in audit.listing()]
 
     @app.get("/audit/{query}", dependencies=[require(READ)])
-    def audit_query(query: str, request: Request, name: str | None = Query(None), agent: str | None = Query(None),
+    def audit_query(query: str, request: Request, response: Response, name: str | None = Query(None), agent: str | None = Query(None),
                     session: str | None = Query(None), user: str | None = Query(None), draft: bool | None = Query(None),
                     window: int = Query(audit.DEFAULT_WINDOW, ge=1, le=100000), limit: int = Query(audit.DEFAULT_LIMIT, ge=1, le=10000),
                     repeats: int = Query(audit.DEFAULT_REPEATS, ge=0, le=100000), key: str | None = Query(None)) -> list[JSON]:
-        auditor(request)
-        try:
-            return audit.run(store, query, name=name, agent=agent, session=session, user=user, draft=draft, window=window,
-                             limit=limit, repeats=repeats, key=key)
-        except KeyError:
-            raise ApiError(404, "not_found", f"no audit query {query!r}; GET /audit lists them") from None
+        if query not in audit.QUERIES:
+            auditor(request)
+            raise ApiError(404, "not_found", f"no audit query {query!r}; GET /audit lists them")
+        names, covered = scope(request, name)
+        response.headers.update(covered_header(covered))
+        return audit.run(store, query, names=names, agent=agent, session=session, user=user, draft=draft, window=window,
+                         limit=limit, repeats=repeats, key=key)
 
     # ------------------------------------------------------------------- export
 
     @app.get("/export/runs", dependencies=[require(READ)])
     def export_runs(request: Request, name: str | None = Query(None), since: str | None = Query(None), agent: str | None = Query(None),
                     session: str | None = Query(None), user: str | None = Query(None), draft: bool | None = Query(None)):
-        auditor(request)
+        names, covered = scope(request, name)
         with tempfile.TemporaryDirectory(prefix="aip-export-") as tmp:
             path = Path(tmp) / f"runs{BUNDLE_SUFFIX}"
-            counted = store.export_runs(path, name=name, since=since_of(since), agent=agent, session=session, user=user, draft=draft)
+            counted = store.export_runs(path, names=names, since=since_of(since), agent=agent, session=session, user=user, draft=draft)
             return Response(content=path.read_bytes(), media_type=BUNDLE_MEDIA_TYPE,
                             headers={"Content-Disposition": f'attachment; filename="runs{BUNDLE_SUFFIX}"',
                                      "X-AIP-Runs": str(counted["runs"]), "X-AIP-Bundles": str(counted["bundles"]),
-                                     "X-AIP-Procedures": str(counted["procedures"])})
+                                     "X-AIP-Procedures": str(counted["procedures"]), **covered_header(covered)})
 
     app.state.backend = backend
     return app

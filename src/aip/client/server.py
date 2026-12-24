@@ -18,6 +18,9 @@ here and nowhere else:
     POST /catalog/{name}/retire {"revision"}  stop a revision resolving
     GET  /audit, GET /audit/{query}?…     the audit queries and their rows
     GET  /export/runs?name=&since=&…      the runs that match and the procedures they ran, as one Relate file
+                                          (for both, `name` is a name or a pattern such as `lending_*`, and the header
+                                          `X-AIP-Covered` lists the procedures answered about when the caller's roles
+                                          left out some of what was asked)
     GET  /health                          what the server is; how the local server is told from anything else on its port
 
 When the client points at `local` (`aip config server local`), nothing has to be running: a
@@ -35,6 +38,21 @@ from aip.errors import AipError
 
 JSON = dict[str, Any]
 BUNDLE_MEDIA_TYPE = "application/octet-stream"
+COVERED = "X-AIP-Covered"
+
+
+class AuditRows(list):
+    """An audit query's rows, a list. `covered` is None when the answer is about everything that
+    was asked; on a server with an identity provider, when the caller's roles left out some of
+    it, the names of the procedures the answer covers (the server's `X-AIP-Covered`)."""
+
+    covered: list[str] | None = None
+
+
+def covered_of(response: Any) -> list[str] | None:
+    """The procedure names a reply says it covered, or None when it does not say."""
+    listed = response.headers.get(COVERED)
+    return None if listed is None else [name.strip() for name in listed.split(",") if name.strip()]
 
 
 class ServerError(AipError):
@@ -157,17 +175,24 @@ class Server:
     # -------------------------------------------------------------------- audit
 
     def audit(self, query: str | None = None, **params: Any) -> Any:
-        """With no query, the queries the server answers; with one, its rows."""
-        return self.get("/audit" if query is None else f"/audit/{query}", **params)
+        """With no query, the queries the server answers; with one, its rows (`AuditRows`, with
+        the procedures they cover when that is less than was asked)."""
+        if query is None:
+            return self.get("/audit")
+        response = self.request("GET", f"/audit/{query}", params={k: v for k, v in params.items() if v is not None})
+        rows = AuditRows(response.json())
+        rows.covered = covered_of(response)
+        return rows
 
-    def export_runs(self, **filters: Any) -> tuple[bytes, int, int, int]:
+    def export_runs(self, **filters: Any) -> tuple[bytes, int, int, int, list[str] | None]:
         """The runs that match (`name`, `since`, `agent`, `session`, `user`, `draft`) and the
         procedures they ran, as one Relate file: its bytes, how many runs, how many bundles,
-        how many procedures (names) those bundles are of."""
+        how many procedures (names) those bundles are of, and the procedures it covers when
+        that is less than was asked (None otherwise)."""
         response = self.request("GET", "/export/runs", params={k: v for k, v in filters.items() if v is not None})
         headers = response.headers
         return (response.content, int(headers.get("X-AIP-Runs", 0)), int(headers.get("X-AIP-Bundles", 0)),
-                int(headers.get("X-AIP-Procedures", 0)))
+                int(headers.get("X-AIP-Procedures", 0)), covered_of(response))
 
     def health(self) -> JSON:
         return self.get("/health")

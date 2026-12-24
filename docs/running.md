@@ -293,7 +293,8 @@ Over the server's record:
 
 - `aip audit` lists the audit queries and `aip audit <query>` runs one (which routes fired their
   confidence check, which scripts fail, which branches no run took, and more;
-  [`docs/server-design.md`](server-design.md), Audit). The server answers these and keeps no
+  [`docs/server-design.md`](server-design.md), Audit). `--name` takes a procedure's name or a
+  pattern such as `'lending_*'`. The server answers these and keeps no
   query of your own: for a question they do not answer, export the runs and query the file, or
   query the database with its operator's leave.
 - `aip export runs [name] -o FILE` writes the matching runs and the procedures they ran as one

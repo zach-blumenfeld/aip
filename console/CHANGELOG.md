@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **The Audit page says which procedures an answer covers** when the server says the caller may audit only some of what was asked (aip 0.10.0, aip#55: a server with an identity provider sends `X-AIP-Covered`), under the query: "Covers `lending_loan_review`, `lending_refund`: the procedures asked about that you may audit." A query the caller's roles do not allow shows the server's sentence, naming the role it needs.
+
 ### Removed
 - **The form to keep a query of your own is gone from the Audit page**, with the server's stored audit queries (aip 0.10.0, aip#55). The page lists the built-in queries; for a question of your own, `aip export runs` writes the runs and the procedures they ran as one file to query.
 

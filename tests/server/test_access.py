@@ -638,7 +638,8 @@ def test_one_run_is_read_by_who_ran_it_or_an_auditor_of_its_procedure(world):
 
 
 def test_the_audit_queries_and_the_export_need_an_audit_role(world):
-    """`GET /audit`, `/audit/{query}`, `/export/runs`: an `aip:audit:` role, until they are scoped by name."""
+    """`GET /audit`, `/audit/{query}`, `/export/runs` with nothing named: an `aip:audit:` role (what each
+    answers about is in `test_queries.py`)."""
     for path in ("/audit", "/audit/model-answers", "/export/runs"):
         for who, user in ((world.runner, "ravi"), (world.publisher, "pat"), (world.nobody, "nora")):
             forbidden(world.call("GET", path, who), f"{user} may not ask the audit queries or export runs", "`aip:audit:` role")

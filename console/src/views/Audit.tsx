@@ -7,7 +7,9 @@ const DEFAULT_WINDOW = 100;
 const DEFAULT_LIMIT = 50;
 
 /** The audit queries of `GET /audit`, each answered by `GET /audit/{query}` and shown as a list
- *  (aip docs/server-design.md, Audit). The filters are the queries' parameters. */
+ *  (aip docs/server-design.md, Audit). The filters are the queries' parameters. On a server with an
+ *  identity provider a query says which procedures it covered when that is less than was asked, and a
+ *  refusal is shown as the server's sentence. */
 export function Audit({ name }: { name?: string }) {
   const [queries, setQueries] = useState<NamedQuery[] | null>(null);
   const [names, setNames] = useState<string[]>([]);
@@ -79,7 +81,7 @@ export function Audit({ name }: { name?: string }) {
 type Answer =
   | { kind: "loading" }
   | { kind: "needs"; names: string[] }
-  | { kind: "rows"; rows: AuditRow[] }
+  | { kind: "rows"; rows: AuditRow[]; covered: string[] | null }
   | { kind: "error"; message: string };
 
 function QueryList({ query, filter }: { query: NamedQuery; filter: AuditFilter }) {
@@ -96,7 +98,7 @@ function QueryList({ query, filter }: { query: NamedQuery; filter: AuditFilter }
     // Typing in a filter asks once it has settled.
     const timer = setTimeout(() => {
       api.auditQuery(query.query, params)
-        .then((rows) => { if (live) setAnswer({ kind: "rows", rows }); })
+        .then(({ rows, covered }) => { if (live) setAnswer({ kind: "rows", rows, covered }); })
         .catch((e: unknown) => { if (live) setAnswer({ kind: "error", message: describe(e) }); });
     }, 250);
     return () => { live = false; clearTimeout(timer); };
@@ -109,9 +111,20 @@ function QueryList({ query, filter }: { query: NamedQuery; filter: AuditFilter }
       {answer.kind === "loading" && <p className="muted">Asking…</p>}
       {answer.kind === "needs" && <p className="muted" data-testid="needs">Give {answer.names.map((n) => <code key={n}>{n} </code>)} in the filters above to ask this one.</p>}
       {answer.kind === "error" && <p className="error" role="alert">{answer.message}</p>}
+      {answer.kind === "rows" && answer.covered !== null && <Covered names={answer.covered} />}
       {answer.kind === "rows" && answer.rows.length === 0 && <p className="muted" data-testid="no-rows">Nothing to report.</p>}
       {answer.kind === "rows" && answer.rows.length > 0 && <Rows rows={answer.rows} />}
     </section>
+  );
+}
+
+/** What the answer covers, when the server says the caller's roles left out some of what was asked. */
+function Covered({ names }: { names: string[] }) {
+  return (
+    <p className="muted" data-testid="covered">
+      Covers {names.length === 0 ? "no procedure" : names.map((n, i) => <span key={n}>{i ? ", " : ""}<code>{n}</code></span>)}:
+      {" "}the procedures asked about that you may audit.
+    </p>
   );
 }
 
